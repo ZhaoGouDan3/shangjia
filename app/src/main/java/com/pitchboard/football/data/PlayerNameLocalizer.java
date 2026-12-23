@@ -40,7 +40,7 @@ public final class PlayerNameLocalizer {
     private static final String PREFS_ZH = "pitchboard_player_names_zh";
     private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36";
 
-    private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(4);
+    private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(8);
     private static final Map<String, String> ZH_MEMORY_CACHE = new ConcurrentHashMap<>();
     private static final Map<String, String> BUILTIN_ZH = new HashMap<>();
 
@@ -193,8 +193,79 @@ public final class PlayerNameLocalizer {
     }
 
     /**
-     * In Chinese mode, asynchronously fetches official Chinese footballer names via Baidu Baike
-     * (with MyMemory fallback) and persists them to SharedPreferences so future loads are instant.
+     * Synchronously resolves missing Chinese player names in parallel (up to {@code timeoutMs})
+     * BEFORE rendering the lineup screen so users never see English/Spanish names flash first.
+     */
+    public static void resolveChineseNamesBlocking(Context context, List<String> fullNames, long timeoutMs) {
+        if (context == null || fullNames == null || fullNames.isEmpty()) return;
+        if (!"zh".equals(getActiveLanguageCode())) return;
+
+        final Context appContext = context.getApplicationContext();
+        final SharedPreferences prefs = appContext.getSharedPreferences(PREFS_ZH, Context.MODE_PRIVATE);
+
+        List<String> missing = new java.util.ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        for (String n : fullNames) {
+            if (n == null || n.trim().isEmpty()) continue;
+            String trimmed = n.trim();
+            if (!seen.add(trimmed)) continue;
+            String key = keyOf(trimmed);
+            if (ZH_MEMORY_CACHE.containsKey(key) || BUILTIN_ZH.containsKey(key)) continue;
+            String saved = prefs.getString(key, null);
+            if (saved != null && !saved.isEmpty()) {
+                ZH_MEMORY_CACHE.put(key, saved);
+            } else {
+                missing.add(trimmed);
+            }
+        }
+        if (missing.isEmpty()) return;
+
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(missing.size());
+        for (final String fullName : missing) {
+            EXECUTOR.execute(() -> {
+                try {
+                    resolveSingleChineseName(fullName, prefs);
+                } finally {
+                    latch.countDown();
+                }
+            });
+        }
+        try {
+            latch.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static String resolveSingleChineseName(String fullName, SharedPreferences prefs) {
+        String key = keyOf(fullName);
+        String existing = ZH_MEMORY_CACHE.get(key);
+        if (existing != null && !existing.isEmpty()) return existing;
+
+        String zh = queryBaiduBaikeFootballer(fullName);
+        if (zh == null) {
+            String ascii = PlayerAvatarLoader.stripAccents(fullName);
+            if (!ascii.equals(fullName)) {
+                zh = queryBaiduBaikeFootballer(ascii);
+            }
+        }
+        if (zh == null) {
+            zh = queryMyMemoryZh(PlayerAvatarLoader.stripAccents(fullName));
+        }
+        if (zh != null && containsCjk(zh)) {
+            String clean = cleanChinesePlayerName(zh);
+            if (!clean.isEmpty()) {
+                ZH_MEMORY_CACHE.put(key, clean);
+                prefs.edit().putString(key, clean).apply();
+                return clean;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * In Chinese mode, asynchronously fetches any remaining Chinese footballer names
+     * that did not complete within the initial blocking window.
      */
     public static void resolveChineseNamesAsync(Context context, List<String> fullNames, Callback callback) {
         if (context == null || fullNames == null || fullNames.isEmpty() || callback == null) return;
@@ -210,38 +281,21 @@ public final class PlayerNameLocalizer {
 
         for (final String fullName : unique) {
             final String key = keyOf(fullName);
-            String existing = ZH_MEMORY_CACHE.get(key);
-            if (existing == null) existing = BUILTIN_ZH.get(key);
-            if (existing == null) {
-                existing = prefs.getString(key, null);
-                if (existing != null && !existing.isEmpty()) {
-                    ZH_MEMORY_CACHE.put(key, existing);
-                }
+            if (ZH_MEMORY_CACHE.containsKey(key) || BUILTIN_ZH.containsKey(key)) {
+                continue;
             }
+            String existing = prefs.getString(key, null);
             if (existing != null && !existing.isEmpty()) {
+                ZH_MEMORY_CACHE.put(key, existing);
                 final String found = existing;
                 MainHolder.MAIN_HANDLER.post(() -> callback.onNameResolved(fullName, found));
                 continue;
             }
 
             EXECUTOR.execute(() -> {
-                String zh = queryBaiduBaikeFootballer(fullName);
-                if (zh == null) {
-                    String ascii = PlayerAvatarLoader.stripAccents(fullName);
-                    if (!ascii.equals(fullName)) {
-                        zh = queryBaiduBaikeFootballer(ascii);
-                    }
-                }
-                if (zh == null) {
-                    zh = queryMyMemoryZh(PlayerAvatarLoader.stripAccents(fullName));
-                }
-                if (zh != null && containsCjk(zh)) {
-                    String clean = cleanChinesePlayerName(zh);
-                    if (!clean.isEmpty()) {
-                        ZH_MEMORY_CACHE.put(key, clean);
-                        prefs.edit().putString(key, clean).apply();
-                        MainHolder.MAIN_HANDLER.post(() -> callback.onNameResolved(fullName, clean));
-                    }
+                String clean = resolveSingleChineseName(fullName, prefs);
+                if (clean != null && !clean.isEmpty()) {
+                    MainHolder.MAIN_HANDLER.post(() -> callback.onNameResolved(fullName, clean));
                 }
             });
         }
@@ -315,8 +369,8 @@ public final class PlayerNameLocalizer {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(urlStr).openConnection();
-            conn.setConnectTimeout(5000);
-            conn.setReadTimeout(7000);
+            conn.setConnectTimeout(2500);
+            conn.setReadTimeout(3000);
             conn.setRequestProperty("User-Agent", USER_AGENT);
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) return null;
             StringBuilder sb = new StringBuilder();

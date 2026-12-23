@@ -139,6 +139,31 @@ public class MatchLineupActivity extends AppCompatActivity {
         executor.execute(() -> {
             try {
                 MatchLineupData data = FootballApiClient.fetchMatchLineup(leagueCode, eventId, false);
+                if (data != null && data.hasLineups() && "zh".equals(PlayerNameLocalizer.getActiveLanguageCode())) {
+                    // Resolve Chinese names (starters first, then subs) before showing UI so names appear in Chinese immediately
+                    List<String> priorityNames = new ArrayList<>();
+                    if (data.home != null) {
+                        for (MatchLineupData.PlayerEntry p : data.home.starters) {
+                            if (!p.fullName.isEmpty()) priorityNames.add(p.fullName);
+                        }
+                    }
+                    if (data.away != null) {
+                        for (MatchLineupData.PlayerEntry p : data.away.starters) {
+                            if (!p.fullName.isEmpty()) priorityNames.add(p.fullName);
+                        }
+                    }
+                    if (data.home != null) {
+                        for (MatchLineupData.PlayerEntry s : data.home.substitutes) {
+                            if (!s.fullName.isEmpty()) priorityNames.add(s.fullName);
+                        }
+                    }
+                    if (data.away != null) {
+                        for (MatchLineupData.PlayerEntry s : data.away.substitutes) {
+                            if (!s.fullName.isEmpty()) priorityNames.add(s.fullName);
+                        }
+                    }
+                    PlayerNameLocalizer.resolveChineseNamesBlocking(this, priorityNames, 2500L);
+                }
                 mainHandler.post(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     progressBar.setVisibility(View.GONE);

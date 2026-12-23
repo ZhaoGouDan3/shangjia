@@ -1,6 +1,7 @@
 package com.pitchboard.football.ui;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -17,7 +18,9 @@ import com.pitchboard.football.model.FormationPresets;
 import com.pitchboard.football.model.FormationPresets.PlayerToken;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Interactive custom football tactics pitch supporting player/ball drag-and-drop
@@ -33,6 +36,8 @@ public class TacticsPitchView extends View {
     private final Paint gkHomePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint gkAwayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tokenBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint avatarRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint avatarBitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint numberPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint labelBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -42,6 +47,7 @@ public class TacticsPitchView extends View {
     private final Paint arrowFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final List<PlayerToken> tokens = new ArrayList<>();
+    private final Map<String, Bitmap> avatarBitmaps = new HashMap<>();
     private final List<List<PointF>> drawnStrokes = new ArrayList<>();
     private List<PointF> activeStroke = null;
 
@@ -89,6 +95,9 @@ public class TacticsPitchView extends View {
         tokenBorderPaint.setStyle(Paint.Style.STROKE);
         tokenBorderPaint.setStrokeWidth(2.0f * density);
 
+        avatarRingPaint.setStyle(Paint.Style.STROKE);
+        avatarRingPaint.setStrokeWidth(2.4f * density);
+
         numberPaint.setColor(Color.WHITE);
         numberPaint.setTextAlign(Paint.Align.CENTER);
         numberPaint.setFakeBoldText(true);
@@ -121,6 +130,7 @@ public class TacticsPitchView extends View {
 
     public void loadFormation(int playersPerSide, String formationName) {
         tokens.clear();
+        avatarBitmaps.clear();
         tokens.addAll(FormationPresets.buildTokens(playersPerSide, formationName));
         ballNx = 0.50f;
         ballNy = 0.50f;
@@ -129,11 +139,18 @@ public class TacticsPitchView extends View {
 
     public void setCustomTokens(List<PlayerToken> customTokens) {
         tokens.clear();
+        avatarBitmaps.clear();
         if (customTokens != null) {
             tokens.addAll(customTokens);
         }
         ballNx = 0.50f;
         ballNy = 0.50f;
+        invalidate();
+    }
+
+    public void setPlayerAvatar(String avatarKey, @Nullable Bitmap circularBitmap) {
+        if (avatarKey == null || avatarKey.isEmpty() || circularBitmap == null) return;
+        avatarBitmaps.put(avatarKey, circularBitmap);
         invalidate();
     }
 
@@ -194,12 +211,21 @@ public class TacticsPitchView extends View {
             drawTacticalArrow(canvas, activeStroke);
         }
 
-        // 4. Player tokens
-        float tokenRadius = Math.min(15.5f * density,
-                Math.max(11.5f * density, Math.min(pitchRect.width(), pitchRect.height()) * 0.039f));
-        numberPaint.setTextSize(tokenRadius * 0.82f);
+        // 4. Player tokens (circular portrait avatar if loaded, otherwise team-colored circle + number)
+        boolean hasMatchLabels = false;
+        for (PlayerToken t : tokens) {
+            if (t.avatarKey != null && !t.avatarKey.isEmpty()) {
+                hasMatchLabels = true;
+                break;
+            }
+        }
+        float maxRadius = hasMatchLabels ? 17.5f * density : 15.5f * density;
+        float tokenRadius = Math.min(maxRadius,
+                Math.max(12f * density, Math.min(pitchRect.width(), pitchRect.height()) * 0.043f));
+        numberPaint.setTextSize(tokenRadius * 0.80f);
         Paint.FontMetrics fm = numberPaint.getFontMetrics();
         float textBaselineOffset = -(fm.ascent + fm.descent) / 2f;
+        RectF avatarDst = new RectF();
 
         for (PlayerToken t : tokens) {
             float cx = pitchRect.left + t.nx * pitchRect.width();
@@ -207,10 +233,25 @@ public class TacticsPitchView extends View {
             Paint fill = t.isHome
                     ? (t.isGoalkeeper ? gkHomePaint : homePaint)
                     : (t.isGoalkeeper ? gkAwayPaint : awayPaint);
-            canvas.drawCircle(cx, cy, tokenRadius, fill);
-            canvas.drawCircle(cx, cy, tokenRadius, tokenBorderPaint);
-            String numText = t.number > 0 ? String.valueOf(t.number) : "";
-            canvas.drawText(numText, cx, cy + textBaselineOffset, numberPaint);
+
+            Bitmap avatar = (t.avatarKey != null && !t.avatarKey.isEmpty())
+                    ? avatarBitmaps.get(t.avatarKey)
+                    : null;
+
+            if (avatar != null && !avatar.isRecycled()) {
+                canvas.drawCircle(cx, cy, tokenRadius, fill);
+                float imgR = tokenRadius - 1.2f * density;
+                avatarDst.set(cx - imgR, cy - imgR, cx + imgR, cy + imgR);
+                canvas.drawBitmap(avatar, null, avatarDst, avatarBitmapPaint);
+                avatarRingPaint.setColor(fill.getColor());
+                canvas.drawCircle(cx, cy, tokenRadius, avatarRingPaint);
+                canvas.drawCircle(cx, cy, tokenRadius + 1.1f * density, tokenBorderPaint);
+            } else {
+                canvas.drawCircle(cx, cy, tokenRadius, fill);
+                canvas.drawCircle(cx, cy, tokenRadius, tokenBorderPaint);
+                String numText = t.number > 0 ? String.valueOf(t.number) : "";
+                canvas.drawText(numText, cx, cy + textBaselineOffset, numberPaint);
+            }
 
             if (t.label != null && !t.label.isEmpty()) {
                 float tw = labelPaint.measureText(t.label);
@@ -220,7 +261,7 @@ public class TacticsPitchView extends View {
                 float maxCx = w - 4f * density - halfW;
                 float labelCx = (minCx <= maxCx) ? clamp(cx, minCx, maxCx) : w / 2f;
                 float labelH = 12.5f * density;
-                float labelTop = Math.min(cy + tokenRadius + 2f * density, h - labelH - 3f * density);
+                float labelTop = Math.min(cy + tokenRadius + 2.5f * density, h - labelH - 3f * density);
                 RectF bg = new RectF(labelCx - halfW, labelTop, labelCx + halfW, labelTop + labelH);
                 canvas.drawRoundRect(bg, 4f * density, 4f * density, labelBgPaint);
                 canvas.drawText(t.label, labelCx, labelTop + labelH - 2.6f * density, labelPaint);

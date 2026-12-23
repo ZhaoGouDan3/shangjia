@@ -17,20 +17,27 @@ public final class FormationPresets {
         public final boolean isHome;
         public final boolean isGoalkeeper;
         public final String label;
+        public final String avatarKey;
         public float nx;
         public float ny;
 
         public PlayerToken(int number, boolean isHome, boolean isGoalkeeper, float nx, float ny) {
-            this(number, isHome, isGoalkeeper, nx, ny, "");
+            this(number, isHome, isGoalkeeper, nx, ny, "", "");
         }
 
         public PlayerToken(int number, boolean isHome, boolean isGoalkeeper, float nx, float ny, String label) {
+            this(number, isHome, isGoalkeeper, nx, ny, label, "");
+        }
+
+        public PlayerToken(int number, boolean isHome, boolean isGoalkeeper, float nx, float ny,
+                           String label, String avatarKey) {
             this.number = number;
             this.isHome = isHome;
             this.isGoalkeeper = isGoalkeeper;
             this.nx = nx;
             this.ny = ny;
             this.label = label == null ? "" : label;
+            this.avatarKey = avatarKey == null ? "" : avatarKey;
         }
     }
 

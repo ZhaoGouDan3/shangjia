@@ -17,11 +17,13 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.pitchboard.football.R;
 import com.pitchboard.football.data.FootballApiClient;
+import com.pitchboard.football.data.PlayerAvatarLoader;
 import com.pitchboard.football.data.TeamLogoLoader;
 import com.pitchboard.football.data.TeamNameLocalizer;
 import com.pitchboard.football.model.FormationPresets;
 import com.pitchboard.football.model.MatchLineupData;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -163,6 +165,18 @@ public class MatchLineupActivity extends AppCompatActivity {
         List<FormationPresets.PlayerToken> tokens = FootballApiClient.buildLineupTokens(data);
         pitchView.setCustomTokens(tokens);
         layoutContent.setVisibility(View.VISIBLE);
+
+        List<String> playerNames = new ArrayList<>();
+        for (FormationPresets.PlayerToken t : tokens) {
+            if (t.avatarKey != null && !t.avatarKey.isEmpty()) {
+                playerNames.add(t.avatarKey);
+            }
+        }
+        PlayerAvatarLoader.loadAvatars(playerNames, (key, bitmap) -> {
+            if (!isFinishing() && !isDestroyed() && pitchView != null) {
+                pitchView.setPlayerAvatar(key, bitmap);
+            }
+        });
     }
 
     private String formatRosterText(MatchLineupData.TeamLineup team) {

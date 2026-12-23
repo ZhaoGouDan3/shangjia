@@ -431,11 +431,14 @@ public class FootballApiClient {
                         String pName = ath != null
                                 ? ath.optString("shortName", ath.optString("displayName", ""))
                                 : "";
+                        String pFullName = ath != null
+                                ? ath.optString("fullName", ath.optString("displayName", pName))
+                                : pName;
                         JSONObject pos = p.optJSONObject("position");
                         String posAbbr = pos != null ? pos.optString("abbreviation", "") : "";
 
                         MatchLineupData.PlayerEntry pe = new MatchLineupData.PlayerEntry(
-                                jersey, pName, posAbbr, place, isStarter
+                                jersey, pName, pFullName, posAbbr, place, isStarter
                         );
                         if (isStarter) starters.add(pe);
                         else subs.add(pe);
@@ -565,7 +568,7 @@ public class FootballApiClient {
             num = Integer.parseInt(p.jersey.replaceAll("[^0-9]", ""));
         } catch (NumberFormatException ignored) {
         }
-        return new FormationPresets.PlayerToken(num, isHome, isGk, nx, ny, p.getShortLastName());
+        return new FormationPresets.PlayerToken(num, isHome, isGk, nx, ny, p.getPitchLabel(), p.fullName);
     }
 
     public static List<Integer> parseFormationRows(String formation, int expectedOutfield) {

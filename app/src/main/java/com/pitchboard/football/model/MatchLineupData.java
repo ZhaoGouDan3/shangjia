@@ -8,13 +8,19 @@ public class MatchLineupData {
     public static class PlayerEntry {
         public final String jersey;
         public final String name;
+        public final String fullName;
         public final String position;
         public final int formationPlace;
         public final boolean starter;
 
         public PlayerEntry(String jersey, String name, String position, int formationPlace, boolean starter) {
+            this(jersey, name, name, position, formationPlace, starter);
+        }
+
+        public PlayerEntry(String jersey, String name, String fullName, String position, int formationPlace, boolean starter) {
             this.jersey = jersey == null ? "" : jersey;
             this.name = name == null ? "" : name;
+            this.fullName = (fullName == null || fullName.trim().isEmpty()) ? this.name : fullName.trim();
             this.position = position == null ? "" : position;
             this.formationPlace = formationPlace;
             this.starter = starter;
@@ -24,7 +30,19 @@ public class MatchLineupData {
             if (name.isEmpty()) return "";
             String[] parts = name.trim().split("\\s+");
             String last = parts[parts.length - 1];
-            return last.length() > 11 ? last.substring(0, 10) + "." : last;
+            return last.length() > 9 ? last.substring(0, 8) + "." : last;
+        }
+
+        /**
+         * Formats the label displayed underneath the player's avatar on the pitch:
+         * "PlayerName·Jersey" (e.g., "Simón·1", "Laporte·14").
+         */
+        public String getPitchLabel() {
+            String shortName = getShortLastName();
+            String num = jersey.trim();
+            if (shortName.isEmpty()) return num;
+            if (num.isEmpty()) return shortName;
+            return shortName + "·" + num;
         }
     }
 

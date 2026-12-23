@@ -2,6 +2,7 @@ package com.pitchboard.football;
 
 import com.pitchboard.football.data.AppSettings;
 import com.pitchboard.football.data.FootballApiClient;
+import com.pitchboard.football.data.PlayerAvatarLoader;
 import com.pitchboard.football.data.TeamNameLocalizer;
 import com.pitchboard.football.model.FormationPresets;
 import com.pitchboard.football.model.LeagueRound;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class PitchBoardUnitTest {
@@ -134,5 +136,18 @@ public class PitchBoardUnitTest {
         assertEquals(AppSettings.LANG_ES, AppSettings.normalizeTag("es-ES"));
         assertEquals(AppSettings.LANG_PT, AppSettings.normalizeTag("pt-BR"));
         assertEquals(AppSettings.LANG_EN, AppSettings.normalizeTag("en-US"));
+    }
+
+    @Test
+    public void playerPitchLabelAndAvatarFilterWorkCorrectly() {
+        MatchLineupData.PlayerEntry p = new MatchLineupData.PlayerEntry("14", "A. Laporte", "Aymeric Laporte", "CD-L", 6, true);
+        assertEquals("Laporte·14", p.getPitchLabel());
+        assertEquals("Aymeric Laporte", p.fullName);
+
+        assertTrue(PlayerAvatarLoader.isFootballerDescription("Spanish footballer (born 1997)"));
+        assertTrue(PlayerAvatarLoader.isFootballerDescription("English goalkeeper"));
+        assertFalse(PlayerAvatarLoader.isFootballerDescription("Topics referred to by the same term"));
+        assertFalse(PlayerAvatarLoader.isFootballerDescription("Name list"));
+        assertFalse(PlayerAvatarLoader.isFootballerDescription("American politician"));
     }
 }

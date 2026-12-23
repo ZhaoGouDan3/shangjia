@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PitchBoard</string>
+    <string name="app_subtitle">Football Scoreboard &amp; Tactics</string>
+
+    <string name="nav_scoreboard">Scoreboard</string>
+    <string name="nav_tactics">Tactics</string>
+    <string name="nav_history">History</string>
+
+    <string name="default_home_team">Home FC</string>
+    <string name="default_away_team">Away Utd</string>
+    <string name="tap_to_rename_hint">Tap team name to edit</string>
+
+    <string name="period_first_half">1st Half</string>
+    <string name="period_second_half">2nd Half</string>
+    <string name="period_extra_time">Extra Time</string>
+    <string name="half_length_label">%1$d min / half</string>
+    <string name="stoppage_format">+%1$d\'</string>
+
+    <string name="btn_start">Start</string>
+    <string name="btn_pause">Pause</string>
+    <string name="btn_reset">Reset</string>
+    <string name="btn_next_half">Next Half</string>
+    <string name="btn_add_stoppage">+1\' Stoppage</string>
+    <string name="btn_save_match">Save Match</string>
+    <string name="btn_share">Share</string>
+
+    <string name="event_goal">Goal</string>
+    <string name="event_yellow">Yellow Card</string>
+    <string name="event_red">Red Card</string>
+    <string name="event_corner">Corner</string>
+    <string name="events_timeline_title">Match Timeline</string>
+    <string name="events_empty">No events yet. Log goals, cards, or corners above.</string>
+
+    <string name="dialog_rename_team">Rename Team</string>
+    <string name="dialog_team_hint">Enter team name</string>
+    <string name="dialog_log_event">Log %1$s (%2$s)</string>
+    <string name="dialog_player_hint">Player name or # (optional)</string>
+    <string name="dialog_reset_title">Reset Current Match?</string>
+    <string name="dialog_reset_msg">This clears the timer, score, and current event timeline.</string>
+    <string name="dialog_confirm">Confirm</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_delete">Delete</string>
+
+    <string name="toast_match_saved">Match saved to history!</string>
+    <string name="toast_timer_done">Half time reached!</string>
+
+    <string name="tactics_format_5">5v5</string>
+    <string name="tactics_format_7">7v7</string>
+    <string name="tactics_format_11">11v11</string>
+    <string name="tactics_mode_move">Move</string>
+    <string name="tactics_mode_draw">Draw</string>
+    <string name="tactics_undo">Undo</string>
+    <string name="tactics_clear">Clear</string>
+    <string name="tactics_reset">Reset</string>
+    <string name="tactics_tip_move">Drag any player or the ball freely on the pitch</string>
+    <string name="tactics_tip_draw">Draw tactical passing &amp; run arrows on the pitch</string>
+
+    <string name="history_total_matches">Matches</string>
+    <string name="history_total_goals">Goals</string>
+    <string name="history_avg_goals">Avg / Match</string>
+    <string name="history_empty_title">No Saved Matches Yet</string>
+    <string name="history_empty_desc">Tap \"Save Match\" on the Scoreboard tab to store match scores and timelines offline.</string>
+    <string name="history_delete_title">Delete Match Record?</string>
+    <string name="history_delete_msg">Remove %1$s vs %2$s from local history?</string>
+    <string name="history_events_count">%1$d events</string>
+
+    <string name="menu_about">About &amp; Privacy</string>
+    <string name="about_title">About PitchBoard</string>
+    <string name="about_message">PitchBoard v1.0.0\n\nOffline football scoreboard, match timer, and interactive tactical board designed for players, amateur referees, and coaches.\n\nPrivacy Guarantee:\n• 100% offline — zero internet permission required.\n• All match records and formations are stored locally on your device only.\n• No personal data is collected, shared, or uploaded.</string>
+</resources>

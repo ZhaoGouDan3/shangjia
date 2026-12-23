@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_scoreboard"
+        android:icon="@drawable/ic_nav_scoreboard"
+        android:title="@string/nav_scoreboard" />
+    <item
+        android:id="@+id/nav_tactics"
+        android:icon="@drawable/ic_nav_tactics"
+        android:title="@string/nav_tactics" />
+    <item
+        android:id="@+id/nav_history"
+        android:icon="@drawable/ic_nav_history"
+        android:title="@string/nav_history" />
+</menu>

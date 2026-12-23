@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PitchBoard 绿茵计分板</string>
+    <string name="app_subtitle">足球计分计时 &amp; 战术阵型板</string>
+
+    <string name="nav_scoreboard">计分计时</string>
+    <string name="nav_tactics">战术板</string>
+    <string name="nav_history">战绩记录</string>
+
+    <string name="default_home_team">主队</string>
+    <string name="default_away_team">客队</string>
+    <string name="tap_to_rename_hint">点击队名可修改</string>
+
+    <string name="period_first_half">上半场</string>
+    <string name="period_second_half">下半场</string>
+    <string name="period_extra_time">加时赛</string>
+    <string name="half_length_label">每半场 %1$d 分钟</string>
+    <string name="stoppage_format">补时 +%1$d\'</string>
+
+    <string name="btn_start">开始</string>
+    <string name="btn_pause">暂停</string>
+    <string name="btn_reset">重置</string>
+    <string name="btn_next_half">切半场</string>
+    <string name="btn_add_stoppage">+1\' 补时</string>
+    <string name="btn_save_match">保存战绩</string>
+    <string name="btn_share">分享战报</string>
+
+    <string name="event_goal">进球</string>
+    <string name="event_yellow">黄牌</string>
+    <string name="event_red">红牌</string>
+    <string name="event_corner">角球</string>
+    <string name="events_timeline_title">比赛事件记录</string>
+    <string name="events_empty">暂无事件，可点击上方按钮记录进球、红黄牌或角球。</string>
+
+    <string name="dialog_rename_team">修改球队名称</string>
+    <string name="dialog_team_hint">请输入队名</string>
+    <string name="dialog_log_event">记录%1$s（%2$s）</string>
+    <string name="dialog_player_hint">球员号码或姓名（选填）</string>
+    <string name="dialog_reset_title">重置当前比赛？</string>
+    <string name="dialog_reset_msg">将清空当前计时、比分及本场事件记录。</string>
+    <string name="dialog_confirm">确定</string>
+    <string name="dialog_cancel">取消</string>
+    <string name="dialog_ok">知道了</string>
+    <string name="dialog_delete">删除</string>
+
+    <string name="toast_match_saved">战绩已保存到本地历史！</string>
+    <string name="toast_timer_done">本半场时间已到！</string>
+
+    <string name="tactics_format_5">5人制</string>
+    <string name="tactics_format_7">7人制</string>
+    <string name="tactics_format_11">11人制</string>
+    <string name="tactics_mode_move">拖拽站位</string>
+    <string name="tactics_mode_draw">画战术线</string>
+    <string name="tactics_undo">撤销</string>
+    <string name="tactics_clear">清线条</string>
+    <string name="tactics_reset">重置阵型</string>
+    <string name="tactics_tip_move">手指拖动任意球员或足球调整站位</string>
+    <string name="tactics_tip_draw">在球场上直接手绘传球或跑位路线</string>
+
+    <string name="history_total_matches">总场次</string>
+    <string name="history_total_goals">总进球</string>
+    <string name="history_avg_goals">场均进球</string>
+    <string name="history_empty_title">还没有保存的比赛记录</string>
+    <string name="history_empty_desc">在“计分计时”页点击「保存战绩」即可离线留存比分与完整时间轴。</string>
+    <string name="history_delete_title">删除该场记录？</string>
+    <string name="history_delete_msg">确定删除 %1$s vs %2$s 的比赛记录吗？</string>
+    <string name="history_events_count">%1$d 条事件</string>
+
+    <string name="menu_about">关于与隐私</string>
+    <string name="about_title">关于 PitchBoard</string>
+    <string name="about_message">PitchBoard v1.0.0\n\n专为业余足球队、裁判与教练打造的离线计分计时与互动战术板工具。\n\n隐私声明：\n• 100% 纯离线运行，不申请任何联网或敏感权限。\n• 所有比赛记录与阵型仅保存在您的本地设备中。\n• 不收集、不上传、不共享任何个人数据。</string>
+</resources>

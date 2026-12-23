@@ -1,0 +1,368 @@
+package com.pitchboard.football.ui;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PointF;
+import android.graphics.RectF;
+import android.util.AttributeSet;
+import android.view.MotionEvent;
+import android.view.View;
+
+import androidx.annotation.Nullable;
+
+import com.pitchboard.football.model.FormationPresets;
+import com.pitchboard.football.model.FormationPresets.PlayerToken;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Interactive custom football tactics pitch supporting player/ball drag-and-drop
+ * and freehand tactical arrow drawing.
+ */
+public class TacticsPitchView extends View {
+
+    private final Paint turfLightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint turfDarkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint homePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint awayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint gkHomePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint gkAwayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tokenBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint numberPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint ballWhitePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint ballDarkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint arrowFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private final List<PlayerToken> tokens = new ArrayList<>();
+    private final List<List<PointF>> drawnStrokes = new ArrayList<>();
+    private List<PointF> activeStroke = null;
+
+    private float ballNx = 0.50f;
+    private float ballNy = 0.50f;
+
+    private boolean drawMode = false;
+    private PlayerToken draggingToken = null;
+    private boolean draggingBall = false;
+
+    private final RectF pitchRect = new RectF();
+    private float density;
+
+    public TacticsPitchView(Context context) {
+        super(context);
+        init();
+    }
+
+    public TacticsPitchView(Context context, @Nullable AttributeSet attrs) {
+        super(context, attrs);
+        init();
+    }
+
+    public TacticsPitchView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
+        super(context, attrs, defStyleAttr);
+        init();
+    }
+
+    private void init() {
+        density = getResources().getDisplayMetrics().density;
+
+        turfLightPaint.setColor(Color.parseColor("#1D874B"));
+        turfDarkPaint.setColor(Color.parseColor("#177640"));
+
+        linePaint.setColor(Color.argb(225, 255, 255, 255));
+        linePaint.setStyle(Paint.Style.STROKE);
+        linePaint.setStrokeWidth(2.0f * density);
+
+        homePaint.setColor(Color.parseColor("#1E64EC"));
+        awayPaint.setColor(Color.parseColor("#E03E3E"));
+        gkHomePaint.setColor(Color.parseColor("#F5B82E"));
+        gkAwayPaint.setColor(Color.parseColor("#00ACC1"));
+
+        tokenBorderPaint.setColor(Color.WHITE);
+        tokenBorderPaint.setStyle(Paint.Style.STROKE);
+        tokenBorderPaint.setStrokeWidth(2.0f * density);
+
+        numberPaint.setColor(Color.WHITE);
+        numberPaint.setTextAlign(Paint.Align.CENTER);
+        numberPaint.setFakeBoldText(true);
+        numberPaint.setTextSize(11.5f * density);
+
+        ballWhitePaint.setColor(Color.WHITE);
+        ballDarkPaint.setColor(Color.parseColor("#1A1A1A"));
+        ballDarkPaint.setStyle(Paint.Style.STROKE);
+        ballDarkPaint.setStrokeWidth(1.6f * density);
+
+        strokePaint.setColor(Color.parseColor("#FFE066"));
+        strokePaint.setStyle(Paint.Style.STROKE);
+        strokePaint.setStrokeCap(Paint.Cap.ROUND);
+        strokePaint.setStrokeJoin(Paint.Join.ROUND);
+        strokePaint.setStrokeWidth(3.2f * density);
+
+        arrowFillPaint.setColor(Color.parseColor("#FFE066"));
+        arrowFillPaint.setStyle(Paint.Style.FILL);
+
+        loadFormation(7, "2-3-1");
+    }
+
+    public void loadFormation(int playersPerSide, String formationName) {
+        tokens.clear();
+        tokens.addAll(FormationPresets.buildTokens(playersPerSide, formationName));
+        ballNx = 0.50f;
+        ballNy = 0.50f;
+        invalidate();
+    }
+
+    public void setDrawMode(boolean enabled) {
+        this.drawMode = enabled;
+        draggingToken = null;
+        draggingBall = false;
+        activeStroke = null;
+    }
+
+    public boolean isDrawMode() {
+        return drawMode;
+    }
+
+    public void undoLastStroke() {
+        if (!drawnStrokes.isEmpty()) {
+            drawnStrokes.remove(drawnStrokes.size() - 1);
+            invalidate();
+        }
+    }
+
+    public void clearDrawings() {
+        drawnStrokes.clear();
+        activeStroke = null;
+        invalidate();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        float pad = 14f * density;
+        pitchRect.set(pad, pad, Math.max(pad + 1, w - pad), Math.max(pad + 1, h - pad));
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) return;
+
+        // 1. Alternating mowed turf stripes
+        int stripes = 10;
+        float stripeH = (float) h / stripes;
+        for (int i = 0; i < stripes; i++) {
+            canvas.drawRect(0, i * stripeH, w, (i + 1) * stripeH + 1f,
+                    (i % 2 == 0) ? turfLightPaint : turfDarkPaint);
+        }
+
+        // 2. Pitch markings
+        drawPitchLines(canvas);
+
+        // 3. Tactical drawn arrows (in normalized pitch space)
+        for (List<PointF> stroke : drawnStrokes) {
+            drawTacticalArrow(canvas, stroke);
+        }
+        if (activeStroke != null) {
+            drawTacticalArrow(canvas, activeStroke);
+        }
+
+        // 4. Player tokens
+        float tokenRadius = Math.max(12f * density, Math.min(pitchRect.width(), pitchRect.height()) * 0.042f);
+        numberPaint.setTextSize(tokenRadius * 0.82f);
+        Paint.FontMetrics fm = numberPaint.getFontMetrics();
+        float textBaselineOffset = -(fm.ascent + fm.descent) / 2f;
+
+        for (PlayerToken t : tokens) {
+            float cx = pitchRect.left + t.nx * pitchRect.width();
+            float cy = pitchRect.top + t.ny * pitchRect.height();
+            Paint fill = t.isHome
+                    ? (t.isGoalkeeper ? gkHomePaint : homePaint)
+                    : (t.isGoalkeeper ? gkAwayPaint : awayPaint);
+            canvas.drawCircle(cx, cy, tokenRadius, fill);
+            canvas.drawCircle(cx, cy, tokenRadius, tokenBorderPaint);
+            canvas.drawText(String.valueOf(t.number), cx, cy + textBaselineOffset, numberPaint);
+        }
+
+        // 5. Soccer ball
+        float bx = pitchRect.left + ballNx * pitchRect.width();
+        float by = pitchRect.top + ballNy * pitchRect.height();
+        float ballRadius = tokenRadius * 0.68f;
+        canvas.drawCircle(bx, by, ballRadius, ballWhitePaint);
+        canvas.drawCircle(bx, by, ballRadius, ballDarkPaint);
+        canvas.drawCircle(bx, by, ballRadius * 0.34f, ballDarkPaint);
+    }
+
+    private void drawPitchLines(Canvas canvas) {
+        float l = pitchRect.left;
+        float t = pitchRect.top;
+        float r = pitchRect.right;
+        float b = pitchRect.bottom;
+        float pw = pitchRect.width();
+        float ph = pitchRect.height();
+        float cx = pitchRect.centerX();
+        float cy = pitchRect.centerY();
+
+        // Outer boundary & halfway line
+        canvas.drawRect(pitchRect, linePaint);
+        canvas.drawLine(l, cy, r, cy, linePaint);
+
+        // Center circle & spot
+        float centerRadius = pw * 0.16f;
+        canvas.drawCircle(cx, cy, centerRadius, linePaint);
+        Paint spotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        spotPaint.setColor(Color.WHITE);
+        canvas.drawCircle(cx, cy, 3f * density, spotPaint);
+
+        // Top & Bottom penalty boxes
+        float boxW = pw * 0.56f;
+        float boxH = ph * 0.16f;
+        float goalW = pw * 0.28f;
+        float goalH = ph * 0.06f;
+
+        canvas.drawRect(cx - boxW / 2f, t, cx + boxW / 2f, t + boxH, linePaint);
+        canvas.drawRect(cx - goalW / 2f, t, cx + goalW / 2f, t + goalH, linePaint);
+        canvas.drawCircle(cx, t + boxH * 0.68f, 2.5f * density, spotPaint);
+
+        canvas.drawRect(cx - boxW / 2f, b - boxH, cx + boxW / 2f, b, linePaint);
+        canvas.drawRect(cx - goalW / 2f, b - goalH, cx + goalW / 2f, b, linePaint);
+        canvas.drawCircle(cx, b - boxH * 0.68f, 2.5f * density, spotPaint);
+
+        // Penalty arcs
+        float arcR = pw * 0.12f;
+        canvas.drawArc(cx - arcR, t + boxH - arcR * 0.45f, cx + arcR, t + boxH + arcR * 0.85f,
+                20f, 140f, false, linePaint);
+        canvas.drawArc(cx - arcR, b - boxH - arcR * 0.85f, cx + arcR, b - boxH + arcR * 0.45f,
+                200f, 140f, false, linePaint);
+    }
+
+    private void drawTacticalArrow(Canvas canvas, List<PointF> pts) {
+        if (pts == null || pts.size() < 2) return;
+        Path path = new Path();
+        PointF first = pts.get(0);
+        path.moveTo(pitchRect.left + first.x * pitchRect.width(),
+                pitchRect.top + first.y * pitchRect.height());
+        for (int i = 1; i < pts.size(); i++) {
+            PointF p = pts.get(i);
+            path.lineTo(pitchRect.left + p.x * pitchRect.width(),
+                    pitchRect.top + p.y * pitchRect.height());
+        }
+        canvas.drawPath(path, strokePaint);
+
+        // Arrowhead at end
+        PointF end = pts.get(pts.size() - 1);
+        PointF prev = pts.get(Math.max(0, pts.size() - 4));
+        float x2 = pitchRect.left + end.x * pitchRect.width();
+        float y2 = pitchRect.top + end.y * pitchRect.height();
+        float x1 = pitchRect.left + prev.x * pitchRect.width();
+        float y1 = pitchRect.top + prev.y * pitchRect.height();
+        double angle = Math.atan2(y2 - y1, x2 - x1);
+        float headLen = 11f * density;
+        Path head = new Path();
+        head.moveTo(x2, y2);
+        head.lineTo((float) (x2 - headLen * Math.cos(angle - Math.PI / 6)),
+                (float) (y2 - headLen * Math.sin(angle - Math.PI / 6)));
+        head.lineTo((float) (x2 - headLen * Math.cos(angle + Math.PI / 6)),
+                (float) (y2 - headLen * Math.sin(angle + Math.PI / 6)));
+        head.close();
+        canvas.drawPath(head, arrowFillPaint);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        if (pitchRect.width() <= 1 || pitchRect.height() <= 1) return false;
+        float x = event.getX();
+        float y = event.getY();
+        float nx = clamp((x - pitchRect.left) / pitchRect.width(), 0.03f, 0.97f);
+        float ny = clamp((y - pitchRect.top) / pitchRect.height(), 0.03f, 0.97f);
+
+        if (drawMode) {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    activeStroke = new ArrayList<>();
+                    activeStroke.add(new PointF(nx, ny));
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                    invalidate();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (activeStroke != null) {
+                        activeStroke.add(new PointF(nx, ny));
+                        invalidate();
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (activeStroke != null && activeStroke.size() >= 2) {
+                        drawnStrokes.add(activeStroke);
+                    }
+                    activeStroke = null;
+                    invalidate();
+                    return true;
+            }
+            return false;
+        }
+
+        // Drag mode for ball and player tokens
+        float hitRadius = Math.max(24f * density, Math.min(pitchRect.width(), pitchRect.height()) * 0.075f);
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                // Check ball first
+                float bx = pitchRect.left + ballNx * pitchRect.width();
+                float by = pitchRect.top + ballNy * pitchRect.height();
+                if (Math.hypot(x - bx, y - by) <= hitRadius) {
+                    draggingBall = true;
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                    return true;
+                }
+                // Check nearest token
+                PlayerToken nearest = null;
+                double bestDist = hitRadius;
+                for (PlayerToken t : tokens) {
+                    float tx = pitchRect.left + t.nx * pitchRect.width();
+                    float ty = pitchRect.top + t.ny * pitchRect.height();
+                    double d = Math.hypot(x - tx, y - ty);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        nearest = t;
+                    }
+                }
+                if (nearest != null) {
+                    draggingToken = nearest;
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                    return true;
+                }
+                return false;
+            case MotionEvent.ACTION_MOVE:
+                if (draggingBall) {
+                    ballNx = nx;
+                    ballNy = ny;
+                    invalidate();
+                    return true;
+                }
+                if (draggingToken != null) {
+                    draggingToken.nx = nx;
+                    draggingToken.ny = ny;
+                    invalidate();
+                    return true;
+                }
+                return false;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                draggingBall = false;
+                draggingToken = null;
+                return true;
+        }
+        return super.onTouchEvent(event);
+    }
+
+    private static float clamp(float val, float min, float max) {
+        return Math.max(min, Math.min(max, val));
+    }
+}

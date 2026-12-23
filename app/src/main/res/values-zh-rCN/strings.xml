@@ -81,6 +81,7 @@
     <string name="tab_rounds_lineups">每轮赛程/阵型</string>
     <string name="btn_refresh">刷新</string>
     <string name="round_label">第 %1$d 轮（%2$s）</string>
+    <string name="round_catchup_label">周中补赛（%1$s）</string>
 
     <string name="col_team">球队</string>
     <string name="col_played">赛</string>

@@ -81,6 +81,7 @@
     <string name="tab_rounds_lineups">Rounds &amp; Lineups</string>
     <string name="btn_refresh">Refresh</string>
     <string name="round_label">Round %1$d (%2$s)</string>
+    <string name="round_catchup_label">Midweek Catch-up (%1$s)</string>
 
     <string name="col_team">Club</string>
     <string name="col_played">P</string>

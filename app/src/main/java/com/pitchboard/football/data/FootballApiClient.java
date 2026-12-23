@@ -46,6 +46,16 @@ public class FootballApiClient {
     private static final Map<String, List<LeagueMatch>> roundMatchesCache = new HashMap<>();
     private static final Map<String, MatchLineupData> lineupCache = new HashMap<>();
 
+    public static void clearCacheForStandings(String leagueCode) {
+        standingsCache.remove(leagueCode);
+    }
+
+    public static void clearCacheForRound(String leagueCode, LeagueRound round) {
+        if (round != null) {
+            roundMatchesCache.remove(leagueCode + ":" + round.getCacheKey());
+        }
+    }
+
     public static void clearCacheForLeague(String leagueCode) {
         standingsCache.remove(leagueCode);
         roundsCache.remove(leagueCode);
@@ -75,14 +85,14 @@ public class FootballApiClient {
             return roundsCache.get(leagueCode);
         }
         String raw = httpGet(BASE_SITE + leagueCode + "/scoreboard");
-        List<LeagueRound> rounds = parseCalendarToRounds(raw);
+        List<LeagueRound> rounds = parseCalendarToRounds(leagueCode, raw);
         roundsCache.put(leagueCode, rounds);
         return rounds;
     }
 
     public static List<LeagueMatch> fetchRoundMatches(String leagueCode, LeagueRound round, boolean forceRefresh)
             throws IOException, JSONException {
-        String cacheKey = leagueCode + ":" + round.roundNumber;
+        String cacheKey = leagueCode + ":" + round.getCacheKey();
         if (!forceRefresh && roundMatchesCache.containsKey(cacheKey)) {
             return roundMatchesCache.get(cacheKey);
         }
@@ -186,13 +196,28 @@ public class FootballApiClient {
         return rows;
     }
 
-    public static List<LeagueRound> parseCalendarToRounds(String raw) throws JSONException {
-        List<LeagueRound> rounds = new ArrayList<>();
+    private static class DateBucket {
+        final boolean isWeekend;
+        final List<String> dateKeys = new ArrayList<>();
+
+        DateBucket(boolean isWeekend) {
+            this.isWeekend = isWeekend;
+        }
+    }
+
+    private static int standardRoundsForLeague(String leagueCode) {
+        if ("ger.1".equals(leagueCode) || "fra.1".equals(leagueCode)) {
+            return 34;
+        }
+        return 38;
+    }
+
+    public static List<LeagueRound> parseCalendarToRounds(String leagueCode, String raw) throws JSONException {
         JSONObject root = new JSONObject(raw);
         JSONArray leagues = root.optJSONArray("leagues");
-        if (leagues == null || leagues.length() == 0) return rounds;
+        if (leagues == null || leagues.length() == 0) return new ArrayList<>();
         JSONArray cal = leagues.getJSONObject(0).optJSONArray("calendar");
-        if (cal == null || cal.length() == 0) return rounds;
+        if (cal == null || cal.length() == 0) return new ArrayList<>();
 
         List<String> sortedDateKeys = new ArrayList<>();
         for (int i = 0; i < cal.length(); i++) {
@@ -204,44 +229,101 @@ public class FootballApiClient {
                 }
             }
         }
+        return groupDateKeysToRounds(leagueCode, sortedDateKeys);
+    }
+
+    public static List<LeagueRound> groupDateKeysToRounds(String leagueCode, List<String> rawDateKeys) {
+        List<LeagueRound> rounds = new ArrayList<>();
+        if (rawDateKeys == null || rawDateKeys.isEmpty()) return rounds;
+        List<String> sortedDateKeys = new ArrayList<>(rawDateKeys);
         Collections.sort(sortedDateKeys);
 
-        // Group consecutive match dates within <= 2 days gap into one Matchweek / Round
-        List<String> currentGroup = new ArrayList<>();
-        Date prevDate = null;
-        int roundNum = 1;
+        // Group dates into European matchweek buckets:
+        // Weekend matchweek = Friday -> Monday; Midweek matchweek = Tuesday -> Thursday
         SimpleDateFormat df = new SimpleDateFormat("yyyyMMdd", Locale.US);
+        df.setTimeZone(TimeZone.getTimeZone("UTC"));
+        Calendar c = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
 
+        Map<String, DateBucket> bucketMap = new LinkedHashMap<>();
         for (String dk : sortedDateKeys) {
-            Date cur = null;
+            Date dt;
             try {
-                cur = df.parse(dk);
-            } catch (ParseException ignored) {
+                dt = df.parse(dk);
+            } catch (ParseException e) {
+                continue;
             }
-            if (prevDate != null && cur != null) {
-                long diffDays = (cur.getTime() - prevDate.getTime()) / (1000L * 60L * 60L * 24L);
-                if (diffDays > 2 || currentGroup.size() >= 4) {
-                    rounds.add(makeRound(roundNum++, currentGroup));
-                    currentGroup = new ArrayList<>();
+            if (dt == null) continue;
+            c.setTime(dt);
+            // Calendar: SUN=1, MON=2, TUE=3, WED=4, THU=5, FRI=6, SAT=7
+            int dow = c.get(Calendar.DAY_OF_WEEK);
+            boolean isWeekend = (dow == Calendar.FRIDAY || dow == Calendar.SATURDAY
+                    || dow == Calendar.SUNDAY || dow == Calendar.MONDAY);
+            int daysSinceAnchor;
+            if (isWeekend) {
+                // Distance back to Friday: Fri=0, Sat=1, Sun=2, Mon=3
+                daysSinceAnchor = (dow - Calendar.FRIDAY + 7) % 7;
+            } else {
+                // Distance back to Tuesday: Tue=0, Wed=1, Thu=2
+                daysSinceAnchor = dow - Calendar.TUESDAY;
+            }
+            c.add(Calendar.DAY_OF_MONTH, -daysSinceAnchor);
+            String anchorKey = df.format(c.getTime()) + (isWeekend ? "_W" : "_M");
+
+            DateBucket bucket = bucketMap.get(anchorKey);
+            if (bucket == null) {
+                bucket = new DateBucket(isWeekend);
+                bucketMap.put(anchorKey, bucket);
+            }
+            bucket.dateKeys.add(dk);
+        }
+
+        // Merge standalone Thursday opener into immediately following Friday-Monday weekend round
+        List<DateBucket> rawList = new ArrayList<>(bucketMap.values());
+        List<DateBucket> merged = new ArrayList<>();
+        for (int i = 0; i < rawList.size(); i++) {
+            DateBucket cur = rawList.get(i);
+            if (!cur.isWeekend && cur.dateKeys.size() == 1
+                    && i + 1 < rawList.size() && rawList.get(i + 1).isWeekend) {
+                try {
+                    Date d1 = df.parse(cur.dateKeys.get(0));
+                    Date d2 = df.parse(rawList.get(i + 1).dateKeys.get(0));
+                    if (d1 != null && d2 != null) {
+                        c.setTime(d1);
+                        long diffDays = (d2.getTime() - d1.getTime()) / (1000L * 60L * 60L * 24L);
+                        if (c.get(Calendar.DAY_OF_WEEK) == Calendar.THURSDAY && diffDays == 1) {
+                            rawList.get(i + 1).dateKeys.add(0, cur.dateKeys.get(0));
+                            continue;
+                        }
+                    }
+                } catch (ParseException ignored) {
                 }
             }
-            currentGroup.add(dk);
-            prevDate = cur;
+            merged.add(cur);
         }
-        if (!currentGroup.isEmpty()) {
-            rounds.add(makeRound(roundNum, currentGroup));
+
+        int stdCount = standardRoundsForLeague(leagueCode);
+        boolean hasExtraCatchUps = merged.size() > stdCount;
+        int roundNum = 1;
+        int catchUpNum = 1;
+
+        for (DateBucket b : merged) {
+            if (hasExtraCatchUps && !b.isWeekend && b.dateKeys.size() == 1) {
+                rounds.add(makeRound(catchUpNum++, b.dateKeys, true));
+            } else {
+                rounds.add(makeRound(roundNum++, b.dateKeys, false));
+            }
         }
         return rounds;
     }
 
-    private static LeagueRound makeRound(int num, List<String> keys) {
+    private static LeagueRound makeRound(int num, List<String> keys, boolean isCatchUp) {
         String first = keys.get(0);
         String last = keys.get(keys.size() - 1);
         String label = formatMmDd(first);
         if (!first.equals(last)) {
             label = label + " - " + formatMmDd(last);
         }
-        return new LeagueRound(num, keys, label);
+        return new LeagueRound(num, keys, label, isCatchUp);
     }
 
     private static String formatMmDd(String yyyymmdd) {

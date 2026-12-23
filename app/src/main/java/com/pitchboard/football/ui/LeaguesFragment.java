@@ -53,6 +53,7 @@ public class LeaguesFragment extends Fragment {
     private List<LeagueRound> currentRounds = new ArrayList<>();
     private int currentRoundIndex = 0;
     private boolean ignoreSpinnerEvent = false;
+    private int requestSeq = 0;
 
     @Nullable
     @Override
@@ -114,9 +115,18 @@ public class LeaguesFragment extends Fragment {
         });
 
         view.findViewById(R.id.btnRefreshLeague).setOnClickListener(v -> {
-            FootballApiClient.clearCacheForLeague(currentLeagueCode);
-            currentRounds.clear();
-            loadCurrentTabData(true);
+            if (showingStandings) {
+                FootballApiClient.clearCacheForStandings(currentLeagueCode);
+                loadStandings(true);
+            } else if (!currentRounds.isEmpty() && currentRoundIndex >= 0 && currentRoundIndex < currentRounds.size()) {
+                // Keep the currently selected round and only refresh its matches
+                FootballApiClient.clearCacheForRound(currentLeagueCode, currentRounds.get(currentRoundIndex));
+                loadMatchesForCurrentRound(true);
+            } else {
+                FootballApiClient.clearCacheForLeague(currentLeagueCode);
+                currentRounds.clear();
+                loadRoundsThenMatches(true);
+            }
         });
 
         view.findViewById(R.id.btnPrevRound).setOnClickListener(v -> {
@@ -155,12 +165,13 @@ public class LeaguesFragment extends Fragment {
 
     private void loadStandings(boolean forceRefresh) {
         final String league = currentLeagueCode;
+        final int seq = ++requestSeq;
         showLoading(true);
         executor.execute(() -> {
             try {
                 List<StandingRow> rows = FootballApiClient.fetchStandings(league, forceRefresh);
                 mainHandler.post(() -> {
-                    if (!isAdded() || !league.equals(currentLeagueCode) || !showingStandings) return;
+                    if (!isAdded() || seq != requestSeq || !league.equals(currentLeagueCode) || !showingStandings) return;
                     showLoading(false);
                     standingsAdapter.setRows(rows);
                     if (rows.isEmpty()) {
@@ -172,7 +183,7 @@ public class LeaguesFragment extends Fragment {
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> {
-                    if (!isAdded() || !league.equals(currentLeagueCode)) return;
+                    if (!isAdded() || seq != requestSeq || !league.equals(currentLeagueCode)) return;
                     showLoading(false);
                     showError(getString(R.string.league_load_error));
                 });
@@ -186,13 +197,14 @@ public class LeaguesFragment extends Fragment {
             loadMatchesForCurrentRound(false);
             return;
         }
+        final int seq = ++requestSeq;
         showLoading(true);
         executor.execute(() -> {
             try {
                 List<LeagueRound> rounds = FootballApiClient.fetchSeasonRounds(league, forceRefresh);
                 int defaultIdx = FootballApiClient.findBestDefaultRoundIndex(rounds);
                 mainHandler.post(() -> {
-                    if (!isAdded() || !league.equals(currentLeagueCode) || showingStandings) return;
+                    if (!isAdded() || seq != requestSeq || !league.equals(currentLeagueCode) || showingStandings) return;
                     currentRounds = rounds;
                     currentRoundIndex = defaultIdx;
                     bindRoundSpinner();
@@ -205,7 +217,7 @@ public class LeaguesFragment extends Fragment {
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> {
-                    if (!isAdded() || !league.equals(currentLeagueCode)) return;
+                    if (!isAdded() || seq != requestSeq || !league.equals(currentLeagueCode)) return;
                     showLoading(false);
                     showError(getString(R.string.league_load_error));
                 });
@@ -216,7 +228,11 @@ public class LeaguesFragment extends Fragment {
     private void bindRoundSpinner() {
         List<String> labels = new ArrayList<>();
         for (LeagueRound r : currentRounds) {
-            labels.add(getString(R.string.round_label, r.roundNumber, r.dateRangeLabel));
+            if (r.isCatchUp) {
+                labels.add(getString(R.string.round_catchup_label, r.dateRangeLabel));
+            } else {
+                labels.add(getString(R.string.round_label, r.roundNumber, r.dateRangeLabel));
+            }
         }
         ArrayAdapter<String> adapter = new ArrayAdapter<>(
                 requireContext(),
@@ -258,12 +274,13 @@ public class LeaguesFragment extends Fragment {
         if (currentRounds.isEmpty() || currentRoundIndex < 0 || currentRoundIndex >= currentRounds.size()) return;
         final String league = currentLeagueCode;
         final LeagueRound round = currentRounds.get(currentRoundIndex);
+        final int seq = ++requestSeq;
         showLoading(true);
         executor.execute(() -> {
             try {
                 List<LeagueMatch> matches = FootballApiClient.fetchRoundMatches(league, round, forceRefresh);
                 mainHandler.post(() -> {
-                    if (!isAdded() || !league.equals(currentLeagueCode) || showingStandings) return;
+                    if (!isAdded() || seq != requestSeq || !league.equals(currentLeagueCode) || showingStandings) return;
                     showLoading(false);
                     matchesAdapter.setMatches(matches);
                     if (matches.isEmpty()) {
@@ -275,7 +292,7 @@ public class LeaguesFragment extends Fragment {
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> {
-                    if (!isAdded() || !league.equals(currentLeagueCode)) return;
+                    if (!isAdded() || seq != requestSeq || !league.equals(currentLeagueCode)) return;
                     showLoading(false);
                     showError(getString(R.string.league_load_error));
                 });

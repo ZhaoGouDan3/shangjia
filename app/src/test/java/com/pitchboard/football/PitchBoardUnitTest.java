@@ -2,6 +2,7 @@ package com.pitchboard.football;
 
 import com.pitchboard.football.data.FootballApiClient;
 import com.pitchboard.football.model.FormationPresets;
+import com.pitchboard.football.model.LeagueRound;
 import com.pitchboard.football.model.MatchEvent;
 import com.pitchboard.football.model.MatchLineupData;
 import com.pitchboard.football.model.MatchRecord;
@@ -87,5 +88,21 @@ public class PitchBoardUnitTest {
             assertTrue(t.nx >= 0f && t.nx <= 1f);
             assertTrue(t.ny >= 0.50f && t.ny <= 1f);
         }
+    }
+
+    @Test
+    public void calendarGroupingKeepsFridayToMondayTogether() {
+        List<String> keys = Arrays.asList(
+                "20261021",
+                "20261023", "20261024", "20261025", "20261026",
+                "20261030", "20261031", "20261101", "20261102"
+        );
+        List<LeagueRound> rounds = FootballApiClient.groupDateKeysToRounds("esp.1", keys);
+        assertEquals(3, rounds.size());
+        // 10/23 (Fri) - 10/26 (Mon) must stay intact as 4 days (never split Monday off)
+        assertEquals(4, rounds.get(1).dateKeys.size());
+        assertEquals("10/23 - 10/26", rounds.get(1).dateRangeLabel);
+        assertEquals(4, rounds.get(2).dateKeys.size());
+        assertEquals("10/30 - 11/02", rounds.get(2).dateRangeLabel);
     }
 }

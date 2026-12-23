@@ -72,21 +72,25 @@ public class FootballApiClient {
 
     public static List<StandingRow> fetchStandings(String leagueCode, boolean forceRefresh) throws IOException, JSONException {
         if (!forceRefresh && standingsCache.containsKey(leagueCode)) {
-            return standingsCache.get(leagueCode);
+            return new ArrayList<>(standingsCache.get(leagueCode));
         }
         String raw = httpGet(BASE_V2 + leagueCode + "/standings");
         List<StandingRow> rows = parseStandingsJson(raw);
-        standingsCache.put(leagueCode, rows);
+        if (!rows.isEmpty()) {
+            standingsCache.put(leagueCode, new ArrayList<>(rows));
+        }
         return rows;
     }
 
     public static List<LeagueRound> fetchSeasonRounds(String leagueCode, boolean forceRefresh) throws IOException, JSONException {
         if (!forceRefresh && roundsCache.containsKey(leagueCode)) {
-            return roundsCache.get(leagueCode);
+            return new ArrayList<>(roundsCache.get(leagueCode));
         }
         String raw = httpGet(BASE_SITE + leagueCode + "/scoreboard");
         List<LeagueRound> rounds = parseCalendarToRounds(leagueCode, raw);
-        roundsCache.put(leagueCode, rounds);
+        if (!rounds.isEmpty()) {
+            roundsCache.put(leagueCode, new ArrayList<>(rounds));
+        }
         return rounds;
     }
 
@@ -94,7 +98,7 @@ public class FootballApiClient {
             throws IOException, JSONException {
         String cacheKey = leagueCode + ":" + round.getCacheKey();
         if (!forceRefresh && roundMatchesCache.containsKey(cacheKey)) {
-            return roundMatchesCache.get(cacheKey);
+            return new ArrayList<>(roundMatchesCache.get(cacheKey));
         }
         Map<String, LeagueMatch> dedup = new LinkedHashMap<>();
         for (String dateKey : round.dateKeys) {
@@ -105,7 +109,9 @@ public class FootballApiClient {
             }
         }
         List<LeagueMatch> result = new ArrayList<>(dedup.values());
-        roundMatchesCache.put(cacheKey, result);
+        if (!result.isEmpty()) {
+            roundMatchesCache.put(cacheKey, new ArrayList<>(result));
+        }
         return result;
     }
 

@@ -54,7 +54,7 @@ public class LeaguesFragment extends Fragment {
 
     private String currentLeagueCode = "eng.1";
     private boolean showingStandings = true;
-    private List<LeagueRound> currentRounds = new ArrayList<>();
+    private final List<LeagueRound> currentRounds = new ArrayList<>();
     private int currentRoundIndex = 0;
     private int restoredRoundIndex = -1;
     private boolean ignoreSpinnerEvent = false;
@@ -230,15 +230,16 @@ public class LeaguesFragment extends Fragment {
                 int defaultIdx = FootballApiClient.findBestDefaultRoundIndex(rounds);
                 mainHandler.post(() -> {
                     if (!isAdded() || seq != requestSeq || !league.equals(currentLeagueCode) || showingStandings) return;
-                    currentRounds = rounds;
-                    if (restoredRoundIndex >= 0 && restoredRoundIndex < rounds.size()) {
+                    currentRounds.clear();
+                    currentRounds.addAll(rounds);
+                    if (restoredRoundIndex >= 0 && restoredRoundIndex < currentRounds.size()) {
                         currentRoundIndex = restoredRoundIndex;
                     } else {
                         currentRoundIndex = defaultIdx;
                     }
                     restoredRoundIndex = -1;
                     bindRoundSpinner();
-                    if (rounds.isEmpty()) {
+                    if (currentRounds.isEmpty()) {
                         showLoading(false);
                         showError(getString(R.string.league_no_matches));
                     } else {
@@ -270,10 +271,11 @@ public class LeaguesFragment extends Fragment {
                 labels
         );
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerRound.setOnItemSelectedListener(null);
         ignoreSpinnerEvent = true;
         spinnerRound.setAdapter(adapter);
         if (currentRoundIndex >= 0 && currentRoundIndex < labels.size()) {
-            spinnerRound.setSelection(currentRoundIndex);
+            spinnerRound.setSelection(currentRoundIndex, false);
         }
         spinnerRound.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override

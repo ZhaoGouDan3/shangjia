@@ -36,6 +36,7 @@ public class TacticsPitchView extends View {
     private final Paint gkHomePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint gkAwayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tokenBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint avatarBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint avatarRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint avatarBitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint numberPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -93,10 +94,13 @@ public class TacticsPitchView extends View {
 
         tokenBorderPaint.setColor(Color.WHITE);
         tokenBorderPaint.setStyle(Paint.Style.STROKE);
-        tokenBorderPaint.setStrokeWidth(2.0f * density);
+        tokenBorderPaint.setStrokeWidth(1.6f * density);
+
+        avatarBgPaint.setColor(Color.parseColor("#EEF4F0"));
+        avatarBgPaint.setStyle(Paint.Style.FILL);
 
         avatarRingPaint.setStyle(Paint.Style.STROKE);
-        avatarRingPaint.setStrokeWidth(2.4f * density);
+        avatarRingPaint.setStrokeWidth(2.6f * density);
 
         numberPaint.setColor(Color.WHITE);
         numberPaint.setTextAlign(Paint.Align.CENTER);
@@ -239,13 +243,13 @@ public class TacticsPitchView extends View {
                     : null;
 
             if (avatar != null && !avatar.isRecycled()) {
-                canvas.drawCircle(cx, cy, tokenRadius, fill);
+                canvas.drawCircle(cx, cy, tokenRadius, avatarBgPaint);
                 float imgR = tokenRadius - 1.2f * density;
                 avatarDst.set(cx - imgR, cy - imgR, cx + imgR, cy + imgR);
                 canvas.drawBitmap(avatar, null, avatarDst, avatarBitmapPaint);
                 avatarRingPaint.setColor(fill.getColor());
                 canvas.drawCircle(cx, cy, tokenRadius, avatarRingPaint);
-                canvas.drawCircle(cx, cy, tokenRadius + 1.1f * density, tokenBorderPaint);
+                canvas.drawCircle(cx, cy, tokenRadius + 1.2f * density, tokenBorderPaint);
             } else {
                 canvas.drawCircle(cx, cy, tokenRadius, fill);
                 canvas.drawCircle(cx, cy, tokenRadius, tokenBorderPaint);

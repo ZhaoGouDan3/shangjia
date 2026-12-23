@@ -22,40 +22,47 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Fetches circular-cropped player portrait avatars in batches via the public Wikipedia
- * MediaWiki pageimages API (1 batch call per match) with in-memory LruCache.
+ * Fetches circular-cropped studio player headshots asynchronously with in-memory LruCache.
+ * Uses direct-access football player lookup (works globally including mainland China without VPN)
+ * and matches club name to disambiguate players who share the same name.
  */
 public final class PlayerAvatarLoader {
+
+    public static final class PlayerQuery {
+        public final String playerKey;
+        public final String teamName;
+
+        public PlayerQuery(String playerKey, String teamName) {
+            this.playerKey = playerKey == null ? "" : playerKey.trim();
+            this.teamName = teamName == null ? "" : teamName.trim();
+        }
+    }
 
     public interface Callback {
         void onAvatarLoaded(String playerKey, Bitmap circularBitmap);
     }
 
-    private static final String USER_AGENT = "PitchBoardAndroid/1.1 (football-utility-app)";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36";
     private static final String NO_IMAGE = "";
-    private static final int AVATAR_PX = 112;
+    private static final int AVATAR_PX = 120;
 
-    private static final ExecutorService QUERY_EXECUTOR = Executors.newSingleThreadExecutor();
-    private static final ExecutorService IMG_EXECUTOR = Executors.newFixedThreadPool(4);
+    private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(6);
     private static final Map<String, String> URL_CACHE = new ConcurrentHashMap<>();
 
     private static final class AndroidCaches {
         static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
-        static final LruCache<String, Bitmap> BITMAP_CACHE = new LruCache<String, Bitmap>(4 * 1024 * 1024) {
+        static final LruCache<String, Bitmap> BITMAP_CACHE = new LruCache<String, Bitmap>(6 * 1024 * 1024) {
             @Override
             protected int sizeOf(String key, Bitmap value) {
                 return value.getByteCount();
@@ -66,213 +73,149 @@ public final class PlayerAvatarLoader {
     private PlayerAvatarLoader() {
     }
 
-    public static void loadAvatars(List<String> fullNames, Callback callback) {
-        if (fullNames == null || fullNames.isEmpty() || callback == null) return;
+    public static void loadAvatars(List<PlayerQuery> queries, Callback callback) {
+        if (queries == null || queries.isEmpty() || callback == null) return;
 
-        Set<String> uniqueNames = new LinkedHashSet<>();
-        for (String n : fullNames) {
-            if (n != null && !n.trim().isEmpty()) {
-                uniqueNames.add(n.trim());
-            }
-        }
-        if (uniqueNames.isEmpty()) return;
-
-        List<String> needUrlLookup = new ArrayList<>();
-        List<String> needDownload = new ArrayList<>();
-
-        for (String name : uniqueNames) {
-            Bitmap cached = AndroidCaches.BITMAP_CACHE.get(name);
-            if (cached != null) {
-                callback.onAvatarLoaded(name, cached);
-                continue;
-            }
-            String cachedUrl = URL_CACHE.get(name);
-            if (cachedUrl == null) {
-                needUrlLookup.add(name);
-            } else if (!cachedUrl.isEmpty()) {
-                needDownload.add(name);
+        Map<String, String> dedup = new LinkedHashMap<>();
+        for (PlayerQuery q : queries) {
+            if (q != null && !q.playerKey.isEmpty() && !dedup.containsKey(q.playerKey)) {
+                dedup.put(q.playerKey, q.teamName);
             }
         }
 
-        for (String name : needDownload) {
-            String url = URL_CACHE.get(name);
-            if (url != null && !url.isEmpty()) {
-                downloadAndDeliver(name, url, callback);
-            }
-        }
+        for (Map.Entry<String, String> entry : dedup.entrySet()) {
+            final String playerKey = entry.getKey();
+            final String teamName = entry.getValue();
 
-        if (needUrlLookup.isEmpty()) return;
-
-        QUERY_EXECUTOR.execute(() -> {
-            // Pass 1: Direct full name batch query (1 HTTPS call for all players)
-            Map<String, String> found = batchQueryWikipedia(needUrlLookup, false);
-            List<String> retryWithSuffix = new ArrayList<>();
-            for (String name : needUrlLookup) {
-                String url = found.get(name);
-                if (url != null && !url.isEmpty()) {
-                    URL_CACHE.put(name, url);
-                    downloadAndDeliver(name, url, callback);
-                } else {
-                    retryWithSuffix.add(name);
-                }
-            }
-
-            // Pass 2: Fallback "(footballer)" disambiguation batch for unresolved players
-            if (!retryWithSuffix.isEmpty()) {
-                Map<String, String> foundFallback = batchQueryWikipedia(retryWithSuffix, true);
-                for (String name : retryWithSuffix) {
-                    String url = foundFallback.get(name);
-                    if (url != null && !url.isEmpty()) {
-                        URL_CACHE.put(name, url);
-                        downloadAndDeliver(name, url, callback);
-                    } else {
-                        URL_CACHE.put(name, NO_IMAGE);
-                    }
-                }
-            }
-        });
-    }
-
-    private static Map<String, String> batchQueryWikipedia(List<String> names, boolean appendFootballerSuffix) {
-        Map<String, String> result = new HashMap<>();
-        if (names == null || names.isEmpty()) return result;
-
-        // MediaWiki allows up to 50 titles per query; 22 starters fit in a single request
-        Map<String, String> queryTitleToOriginal = new HashMap<>();
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < names.size(); i++) {
-            String orig = names.get(i);
-            String queryTitle = appendFootballerSuffix ? (orig + " (footballer)") : orig;
-            queryTitleToOriginal.put(queryTitle, orig);
-            if (i > 0) sb.append('|');
-            sb.append(queryTitle);
-        }
-
-        try {
-            String encodedTitles = URLEncoder.encode(sb.toString(), "UTF-8");
-            String apiUrl = "https://en.wikipedia.org/w/api.php?action=query&format=json&redirects=1"
-                    + "&prop=pageimages|description&piprop=thumbnail&pithumbsize=160&titles=" + encodedTitles;
-
-            String json = httpGetText(apiUrl);
-            if (json == null || json.isEmpty()) return result;
-
-            JSONObject root = new JSONObject(json);
-            JSONObject query = root.optJSONObject("query");
-            if (query == null) return result;
-
-            // Track normalized + redirected title mappings back to original requested names
-            Map<String, String> forwardMap = new HashMap<>();
-            parseFromToMap(query.optJSONArray("normalized"), forwardMap);
-            parseFromToMap(query.optJSONArray("redirects"), forwardMap);
-
-            Map<String, List<String>> finalTitleToOriginals = new HashMap<>();
-            for (Map.Entry<String, String> entry : queryTitleToOriginal.entrySet()) {
-                String resolved = resolveChain(entry.getKey(), forwardMap);
-                List<String> list = finalTitleToOriginals.get(resolved);
-                if (list == null) {
-                    list = new ArrayList<>();
-                    finalTitleToOriginals.put(resolved, list);
-                }
-                list.add(entry.getValue());
-            }
-
-            JSONObject pages = query.optJSONObject("pages");
-            if (pages == null) return result;
-
-            Iterator<String> keys = pages.keys();
-            while (keys.hasNext()) {
-                JSONObject page = pages.optJSONObject(keys.next());
-                if (page == null) continue;
-                String title = page.optString("title", "");
-                String desc = page.optString("description", "");
-                JSONObject thumb = page.optJSONObject("thumbnail");
-                String src = thumb != null ? thumb.optString("source", "") : "";
-                if (src.isEmpty() || !isFootballerDescription(desc)) {
-                    continue;
-                }
-                List<String> originals = finalTitleToOriginals.get(title);
-                if (originals != null) {
-                    for (String orig : originals) {
-                        result.put(orig, src);
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        return result;
-    }
-
-    private static void parseFromToMap(JSONArray arr, Map<String, String> out) {
-        if (arr == null) return;
-        for (int i = 0; i < arr.length(); i++) {
-            JSONObject obj = arr.optJSONObject(i);
-            if (obj != null) {
-                String from = obj.optString("from", "");
-                String to = obj.optString("to", "");
-                if (!from.isEmpty() && !to.isEmpty()) {
-                    out.put(from, to);
-                }
-            }
-        }
-    }
-
-    private static String resolveChain(String start, Map<String, String> forwardMap) {
-        String cur = start;
-        for (int hop = 0; hop < 6; hop++) {
-            String next = forwardMap.get(cur);
-            if (next == null || next.equals(cur)) break;
-            cur = next;
-        }
-        return cur;
-    }
-
-    /**
-     * Guards against non-footballer Wikipedia name collisions (e.g. politicians, films, name lists).
-     */
-    public static boolean isFootballerDescription(String description) {
-        if (description == null || description.trim().isEmpty()) {
-            return true;
-        }
-        String d = description.toLowerCase(Locale.ROOT);
-        if (d.contains("disambiguation") || d.contains("topics referred to") || d.contains("name list")) {
-            return false;
-        }
-        return d.contains("football")
-                || d.contains("soccer")
-                || d.contains("goalkeeper")
-                || d.contains("midfielder")
-                || d.contains("defender")
-                || d.contains("striker")
-                || d.contains("forward")
-                || d.contains("winger")
-                || d.contains("athlete");
-    }
-
-    private static void downloadAndDeliver(String playerKey, String imageUrl, Callback callback) {
-        IMG_EXECUTOR.execute(() -> {
             Bitmap cached = AndroidCaches.BITMAP_CACHE.get(playerKey);
             if (cached != null) {
-                AndroidCaches.MAIN_HANDLER.post(() -> callback.onAvatarLoaded(playerKey, cached));
-                return;
+                callback.onAvatarLoaded(playerKey, cached);
+                continue;
             }
-            Bitmap raw = fetchBitmap(imageUrl);
-            if (raw == null) return;
-            Bitmap circle = cropTopBiasedCircle(raw, AVATAR_PX);
-            if (raw != circle) {
-                raw.recycle();
+
+            String cachedUrl = URL_CACHE.get(playerKey);
+            if (NO_IMAGE.equals(cachedUrl)) {
+                continue;
             }
-            if (circle == null) return;
-            AndroidCaches.BITMAP_CACHE.put(playerKey, circle);
-            AndroidCaches.MAIN_HANDLER.post(() -> callback.onAvatarLoaded(playerKey, circle));
-        });
+
+            EXECUTOR.execute(() -> {
+                String imgUrl = URL_CACHE.get(playerKey);
+                if (imgUrl == null) {
+                    imgUrl = resolveAvatarUrl(playerKey, teamName);
+                    URL_CACHE.put(playerKey, imgUrl == null ? NO_IMAGE : imgUrl);
+                }
+                if (imgUrl == null || imgUrl.isEmpty()) return;
+
+                Bitmap raw = fetchBitmap(imgUrl);
+                if (raw == null) return;
+                Bitmap circle = cropToCircle(raw, AVATAR_PX);
+                if (raw != circle) {
+                    raw.recycle();
+                }
+                if (circle == null) return;
+                AndroidCaches.BITMAP_CACHE.put(playerKey, circle);
+                AndroidCaches.MAIN_HANDLER.post(() -> callback.onAvatarLoaded(playerKey, circle));
+            });
+        }
+    }
+
+    private static String resolveAvatarUrl(String fullName, String teamName) {
+        String id = searchPlayerId(fullName, teamName);
+        if (id == null) {
+            String ascii = stripAccents(fullName);
+            if (!ascii.equals(fullName)) {
+                id = searchPlayerId(ascii, teamName);
+            }
+        }
+        if (id == null) {
+            // Try last two tokens if player has a long 3+ word compound name
+            String[] parts = fullName.trim().split("\\s+");
+            if (parts.length >= 3) {
+                String shorter = parts[0] + " " + parts[parts.length - 1];
+                id = searchPlayerId(stripAccents(shorter), teamName);
+            }
+        }
+        if (id == null || id.isEmpty()) return null;
+        return "https://images.fotmob.com/image_resources/playerimages/" + id + ".png";
+    }
+
+    private static String searchPlayerId(String queryName, String expectedTeam) {
+        try {
+            String encoded = URLEncoder.encode(queryName, "UTF-8").replace("+", "%20");
+            String url = "https://apigw.fotmob.com/searchapi/suggest?term=" + encoded + "&lang=en";
+            String raw = httpGetText(url);
+            if (raw == null || raw.isEmpty()) return null;
+
+            JSONObject root = new JSONObject(raw);
+            JSONArray suggest = root.optJSONArray("squadMemberSuggest");
+            if (suggest == null || suggest.length() == 0) return null;
+            JSONObject firstGroup = suggest.optJSONObject(0);
+            if (firstGroup == null) return null;
+            JSONArray options = firstGroup.optJSONArray("options");
+            if (options == null || options.length() == 0) return null;
+
+            String bestFallbackId = null;
+            String normExpectedTeam = normalizeForMatch(expectedTeam);
+
+            for (int i = 0; i < options.length(); i++) {
+                JSONObject opt = options.optJSONObject(i);
+                if (opt == null) continue;
+                JSONObject payload = opt.optJSONObject("payload");
+                if (payload == null) continue;
+                if (payload.optBoolean("isCoach", false)) continue;
+
+                String id = payload.optString("id", "").trim();
+                if (id.isEmpty()) continue;
+
+                String candTeam = normalizeForMatch(payload.optString("teamName", ""));
+                if (teamsMatch(normExpectedTeam, candTeam)) {
+                    return id;
+                }
+                if (bestFallbackId == null) {
+                    bestFallbackId = id;
+                }
+            }
+            return bestFallbackId;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    public static String stripAccents(String input) {
+        if (input == null) return "";
+        String norm = Normalizer.normalize(input, Normalizer.Form.NFD);
+        return norm.replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
+    }
+
+    public static String normalizeForMatch(String text) {
+        if (text == null) return "";
+        return stripAccents(text).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").trim();
+    }
+
+    public static boolean teamsMatch(String expectedNorm, String candidateNorm) {
+        if (expectedNorm == null || expectedNorm.isEmpty() || candidateNorm == null || candidateNorm.isEmpty()) {
+            return false;
+        }
+        if (expectedNorm.equals(candidateNorm)
+                || expectedNorm.contains(candidateNorm)
+                || candidateNorm.contains(expectedNorm)) {
+            return true;
+        }
+        String[] tokens = expectedNorm.split(" ");
+        for (String tok : tokens) {
+            if (tok.length() >= 4 && !tok.equals("real") && !tok.equals("club") && !tok.equals("united") && !tok.equals("city")) {
+                if (candidateNorm.contains(tok)) return true;
+            }
+        }
+        return false;
     }
 
     private static Bitmap fetchBitmap(String urlStr) {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(urlStr).openConnection();
-            conn.setConnectTimeout(8000);
-            conn.setReadTimeout(10000);
+            conn.setConnectTimeout(6000);
+            conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(true);
             conn.setRequestProperty("User-Agent", USER_AGENT);
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
@@ -288,17 +231,13 @@ public final class PlayerAvatarLoader {
         }
     }
 
-    /**
-     * Crops a portrait image into a crisp circle, biased toward the top 15% on vertical portraits
-     * so the player's face stays centered rather than cropping at the chest.
-     */
-    private static Bitmap cropTopBiasedCircle(Bitmap src, int sizePx) {
+    private static Bitmap cropToCircle(Bitmap src, int sizePx) {
         if (src == null || src.getWidth() <= 0 || src.getHeight() <= 0) return null;
         int sw = src.getWidth();
         int sh = src.getHeight();
         int side = Math.min(sw, sh);
         int left = (sw - side) / 2;
-        int top = sh > sw ? Math.round((sh - side) * 0.15f) : (sh - side) / 2;
+        int top = sh > sw ? Math.round((sh - side) * 0.10f) : 0;
 
         Bitmap out = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(out);
@@ -316,8 +255,8 @@ public final class PlayerAvatarLoader {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(urlStr).openConnection();
-            conn.setConnectTimeout(8000);
-            conn.setReadTimeout(10000);
+            conn.setConnectTimeout(6000);
+            conn.setReadTimeout(8000);
             conn.setRequestProperty("User-Agent", USER_AGENT);
             conn.setRequestProperty("Accept", "application/json");
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
@@ -336,9 +275,5 @@ public final class PlayerAvatarLoader {
         } finally {
             if (conn != null) conn.disconnect();
         }
-    }
-
-    public static List<String> emptyListSafe(List<String> list) {
-        return list == null ? Collections.emptyList() : list;
     }
 }

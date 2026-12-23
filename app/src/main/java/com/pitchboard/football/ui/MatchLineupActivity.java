@@ -166,13 +166,17 @@ public class MatchLineupActivity extends AppCompatActivity {
         pitchView.setCustomTokens(tokens);
         layoutContent.setVisibility(View.VISIBLE);
 
-        List<String> playerNames = new ArrayList<>();
+        String homeTeamName = data.home != null ? data.home.teamName : "";
+        String awayTeamName = data.away != null ? data.away.teamName : "";
+        List<PlayerAvatarLoader.PlayerQuery> queries = new ArrayList<>();
         for (FormationPresets.PlayerToken t : tokens) {
             if (t.avatarKey != null && !t.avatarKey.isEmpty()) {
-                playerNames.add(t.avatarKey);
+                queries.add(new PlayerAvatarLoader.PlayerQuery(
+                        t.avatarKey, t.isHome ? homeTeamName : awayTeamName
+                ));
             }
         }
-        PlayerAvatarLoader.loadAvatars(playerNames, (key, bitmap) -> {
+        PlayerAvatarLoader.loadAvatars(queries, (key, bitmap) -> {
             if (!isFinishing() && !isDestroyed() && pitchView != null) {
                 pitchView.setPlayerAvatar(key, bitmap);
             }

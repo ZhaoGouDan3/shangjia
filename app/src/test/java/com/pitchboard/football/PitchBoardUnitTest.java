@@ -144,10 +144,15 @@ public class PitchBoardUnitTest {
         assertEquals("Laporte·14", p.getPitchLabel());
         assertEquals("Aymeric Laporte", p.fullName);
 
-        assertTrue(PlayerAvatarLoader.isFootballerDescription("Spanish footballer (born 1997)"));
-        assertTrue(PlayerAvatarLoader.isFootballerDescription("English goalkeeper"));
-        assertFalse(PlayerAvatarLoader.isFootballerDescription("Topics referred to by the same term"));
-        assertFalse(PlayerAvatarLoader.isFootballerDescription("Name list"));
-        assertFalse(PlayerAvatarLoader.isFootballerDescription("American politician"));
+        assertEquals("Unai Simon", PlayerAvatarLoader.stripAccents("Unai Simón"));
+        assertTrue(PlayerAvatarLoader.teamsMatch(
+                PlayerAvatarLoader.normalizeForMatch("Athletic Club"),
+                PlayerAvatarLoader.normalizeForMatch("Athletic Bilbao")));
+        assertTrue(PlayerAvatarLoader.teamsMatch(
+                PlayerAvatarLoader.normalizeForMatch("Real Betis"),
+                PlayerAvatarLoader.normalizeForMatch("Real Betis")));
+        assertFalse(PlayerAvatarLoader.teamsMatch(
+                PlayerAvatarLoader.normalizeForMatch("Real Betis"),
+                PlayerAvatarLoader.normalizeForMatch("Bayern Munich")));
     }
 }

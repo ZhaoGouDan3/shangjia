@@ -16,21 +16,36 @@ public final class FormationPresets {
         public final int number;
         public final boolean isHome;
         public final boolean isGoalkeeper;
-        public final String label;
+        public String label;
         public final String avatarKey;
+        public final int goals;
+        public final int yellowCards;
+        public final int redCards;
+        public final boolean subbedIn;
+        public final String subInMinute;
+        public final boolean subbedOut;
+        public final String subOutMinute;
         public float nx;
         public float ny;
 
         public PlayerToken(int number, boolean isHome, boolean isGoalkeeper, float nx, float ny) {
-            this(number, isHome, isGoalkeeper, nx, ny, "", "");
+            this(number, isHome, isGoalkeeper, nx, ny, "", "", 0, 0, 0, false, "", false, "");
         }
 
         public PlayerToken(int number, boolean isHome, boolean isGoalkeeper, float nx, float ny, String label) {
-            this(number, isHome, isGoalkeeper, nx, ny, label, "");
+            this(number, isHome, isGoalkeeper, nx, ny, label, "", 0, 0, 0, false, "", false, "");
         }
 
         public PlayerToken(int number, boolean isHome, boolean isGoalkeeper, float nx, float ny,
                            String label, String avatarKey) {
+            this(number, isHome, isGoalkeeper, nx, ny, label, avatarKey, 0, 0, 0, false, "", false, "");
+        }
+
+        public PlayerToken(int number, boolean isHome, boolean isGoalkeeper, float nx, float ny,
+                           String label, String avatarKey,
+                           int goals, int yellowCards, int redCards,
+                           boolean subbedIn, String subInMinute,
+                           boolean subbedOut, String subOutMinute) {
             this.number = number;
             this.isHome = isHome;
             this.isGoalkeeper = isGoalkeeper;
@@ -38,6 +53,13 @@ public final class FormationPresets {
             this.ny = ny;
             this.label = label == null ? "" : label;
             this.avatarKey = avatarKey == null ? "" : avatarKey;
+            this.goals = Math.max(0, goals);
+            this.yellowCards = Math.max(0, yellowCards);
+            this.redCards = Math.max(0, redCards);
+            this.subbedIn = subbedIn;
+            this.subInMinute = subInMinute == null ? "" : subInMinute;
+            this.subbedOut = subbedOut;
+            this.subOutMinute = subOutMinute == null ? "" : subOutMinute;
         }
     }
 

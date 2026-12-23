@@ -404,6 +404,49 @@ public class FootballApiClient {
 
     public static MatchLineupData parseMatchLineupJson(String raw) throws JSONException {
         JSONObject root = new JSONObject(raw);
+
+        // Extract exact substitution minutes from keyEvents (keyed by athleteId and displayName)
+        Map<String, String> subInById = new HashMap<>();
+        Map<String, String> subOutById = new HashMap<>();
+        Map<String, String> subInByName = new HashMap<>();
+        Map<String, String> subOutByName = new HashMap<>();
+        JSONArray keyEvents = root.optJSONArray("keyEvents");
+        if (keyEvents != null) {
+            for (int i = 0; i < keyEvents.length(); i++) {
+                JSONObject ev = keyEvents.optJSONObject(i);
+                if (ev == null) continue;
+                JSONObject typeObj = ev.optJSONObject("type");
+                String typeText = typeObj != null ? typeObj.optString("text", "") : "";
+                if (!typeText.toLowerCase(Locale.US).contains("substitution")) continue;
+
+                JSONObject clockObj = ev.optJSONObject("clock");
+                String clock = clockObj != null ? clockObj.optString("displayValue", "") : "";
+                JSONArray participants = ev.optJSONArray("participants");
+                if (participants == null) continue;
+
+                if (participants.length() >= 1) {
+                    JSONObject pIn = participants.optJSONObject(0);
+                    JSONObject athIn = pIn != null ? pIn.optJSONObject("athlete") : null;
+                    if (athIn != null) {
+                        String id = athIn.optString("id", "");
+                        String dn = athIn.optString("displayName", "").trim().toLowerCase(Locale.ROOT);
+                        if (!id.isEmpty()) subInById.put(id, clock);
+                        if (!dn.isEmpty()) subInByName.put(dn, clock);
+                    }
+                }
+                if (participants.length() >= 2) {
+                    JSONObject pOut = participants.optJSONObject(1);
+                    JSONObject athOut = pOut != null ? pOut.optJSONObject("athlete") : null;
+                    if (athOut != null) {
+                        String id = athOut.optString("id", "");
+                        String dn = athOut.optString("displayName", "").trim().toLowerCase(Locale.ROOT);
+                        if (!id.isEmpty()) subOutById.put(id, clock);
+                        if (!dn.isEmpty()) subOutByName.put(dn, clock);
+                    }
+                }
+            }
+        }
+
         JSONArray rosters = root.optJSONArray("rosters");
         MatchLineupData.TeamLineup home = null;
         MatchLineupData.TeamLineup away = null;
@@ -425,20 +468,69 @@ public class FootballApiClient {
                     for (int j = 0; j < players.length(); j++) {
                         JSONObject p = players.getJSONObject(j);
                         boolean isStarter = p.optBoolean("starter", false);
+                        boolean subbedIn = p.optBoolean("subbedIn", false);
+                        boolean subbedOut = p.optBoolean("subbedOut", false);
                         String jersey = p.optString("jersey", "");
                         int place = p.optInt("formationPlace", 0);
                         JSONObject ath = p.optJSONObject("athlete");
+                        String athleteId = ath != null ? ath.optString("id", "") : "";
                         String pName = ath != null
                                 ? ath.optString("shortName", ath.optString("displayName", ""))
                                 : "";
                         String pFullName = ath != null
                                 ? ath.optString("fullName", ath.optString("displayName", pName))
                                 : pName;
+                        String pDisplayLower = ath != null
+                                ? ath.optString("displayName", pFullName).trim().toLowerCase(Locale.ROOT)
+                                : pFullName.trim().toLowerCase(Locale.ROOT);
                         JSONObject pos = p.optJSONObject("position");
                         String posAbbr = pos != null ? pos.optString("abbreviation", "") : "";
 
+                        int goals = 0;
+                        int yellowCards = 0;
+                        int redCards = 0;
+                        JSONArray stats = p.optJSONArray("stats");
+                        if (stats != null) {
+                            for (int s = 0; s < stats.length(); s++) {
+                                JSONObject st = stats.optJSONObject(s);
+                                if (st == null) continue;
+                                String sName = st.optString("name", "");
+                                int val = (int) Math.round(st.optDouble("value", 0));
+                                if ("totalGoals".equals(sName)) goals = val;
+                                else if ("yellowCards".equals(sName)) yellowCards = val;
+                                else if ("redCards".equals(sName)) redCards = val;
+                            }
+                        }
+
+                        String subInMin = subInById.get(athleteId);
+                        if (subInMin == null) subInMin = subInByName.get(pDisplayLower);
+                        String subOutMin = subOutById.get(athleteId);
+                        if (subOutMin == null) subOutMin = subOutByName.get(pDisplayLower);
+
+                        // Fallback to player's own plays array if keyEvents missed a clock
+                        JSONArray plays = p.optJSONArray("plays");
+                        if (plays != null) {
+                            for (int k = 0; k < plays.length(); k++) {
+                                JSONObject pl = plays.optJSONObject(k);
+                                if (pl == null) continue;
+                                boolean isSubPlay = pl.optBoolean("substitution", false);
+                                JSONObject clk = pl.optJSONObject("clock");
+                                String clkVal = clk != null ? clk.optString("displayValue", "") : "";
+                                if (isSubPlay && !clkVal.isEmpty()) {
+                                    if (subbedIn && (subInMin == null || subInMin.isEmpty())) {
+                                        subInMin = clkVal;
+                                    } else if (subbedOut && (subOutMin == null || subOutMin.isEmpty())) {
+                                        subOutMin = clkVal;
+                                    }
+                                }
+                            }
+                        }
+
                         MatchLineupData.PlayerEntry pe = new MatchLineupData.PlayerEntry(
-                                jersey, pName, pFullName, posAbbr, place, isStarter
+                                athleteId, jersey, pName, pFullName, posAbbr, place, isStarter,
+                                goals, yellowCards, redCards,
+                                subbedIn, subInMin == null ? "" : subInMin,
+                                subbedOut, subOutMin == null ? "" : subOutMin
                         );
                         if (isStarter) starters.add(pe);
                         else subs.add(pe);
@@ -568,7 +660,15 @@ public class FootballApiClient {
             num = Integer.parseInt(p.jersey.replaceAll("[^0-9]", ""));
         } catch (NumberFormatException ignored) {
         }
-        return new FormationPresets.PlayerToken(num, isHome, isGk, nx, ny, p.getPitchLabel(), p.fullName);
+        String localizedShort = PlayerNameLocalizer.getImmediatePitchShortName(p.fullName, p.name);
+        String pitchLabel = MatchLineupData.PlayerEntry.formatPitchLabel(localizedShort, p.jersey);
+        return new FormationPresets.PlayerToken(
+                num, isHome, isGk, nx, ny,
+                pitchLabel, p.fullName,
+                p.goals, p.yellowCards, p.redCards,
+                p.subbedIn, p.subInMinute,
+                p.subbedOut, p.subOutMinute
+        );
     }
 
     public static List<Integer> parseFormationRows(String formation, int expectedOutfield) {

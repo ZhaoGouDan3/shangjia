@@ -1,8 +1,14 @@
 package com.pitchboard.football.ui;
 
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
@@ -18,13 +24,17 @@ import com.google.android.material.button.MaterialButton;
 import com.pitchboard.football.R;
 import com.pitchboard.football.data.FootballApiClient;
 import com.pitchboard.football.data.PlayerAvatarLoader;
+import com.pitchboard.football.data.PlayerNameLocalizer;
 import com.pitchboard.football.data.TeamLogoLoader;
 import com.pitchboard.football.data.TeamNameLocalizer;
 import com.pitchboard.football.model.FormationPresets;
 import com.pitchboard.football.model.MatchLineupData;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -37,6 +47,9 @@ public class MatchLineupActivity extends AppCompatActivity {
     public static final String EXTRA_HOME_LOGO = "home_logo";
     public static final String EXTRA_AWAY_LOGO = "away_logo";
     public static final String EXTRA_SCORE = "score";
+
+    private static final int COLOR_SUB_IN_GREEN = Color.parseColor("#16A34A");
+    private static final int COLOR_SUB_OUT_RED = Color.parseColor("#DC2626");
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -54,10 +67,14 @@ public class MatchLineupActivity extends AppCompatActivity {
     private TextView tvAwayRosterHeader;
     private TextView tvAwayRosterList;
 
+    private MatchLineupData currentLineupData;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_match_lineup);
+
+        PlayerNameLocalizer.preloadCache(this);
 
         View root = findViewById(R.id.lineupRoot);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
@@ -144,6 +161,7 @@ public class MatchLineupActivity extends AppCompatActivity {
     }
 
     private void renderLineup(MatchLineupData data) {
+        currentLineupData = data;
         String unknown = getString(R.string.lineup_formation_unknown);
         if (data.home != null) {
             String name = TeamNameLocalizer.localize(data.home.teamName);
@@ -166,43 +184,131 @@ public class MatchLineupActivity extends AppCompatActivity {
         pitchView.setCustomTokens(tokens);
         layoutContent.setVisibility(View.VISIBLE);
 
+        // Load studio player avatars via Glide (memory + persistent disk cache)
         String homeTeamName = data.home != null ? data.home.teamName : "";
         String awayTeamName = data.away != null ? data.away.teamName : "";
         List<PlayerAvatarLoader.PlayerQuery> queries = new ArrayList<>();
+        Map<String, String> jerseyByFullName = new HashMap<>();
         for (FormationPresets.PlayerToken t : tokens) {
             if (t.avatarKey != null && !t.avatarKey.isEmpty()) {
                 queries.add(new PlayerAvatarLoader.PlayerQuery(
                         t.avatarKey, t.isHome ? homeTeamName : awayTeamName
                 ));
+                jerseyByFullName.put(t.avatarKey, t.number > 0 ? String.valueOf(t.number) : "");
             }
         }
-        PlayerAvatarLoader.loadAvatars(queries, (key, bitmap) -> {
+        PlayerAvatarLoader.loadAvatars(this, queries, (key, bitmap) -> {
             if (!isFinishing() && !isDestroyed() && pitchView != null) {
                 pitchView.setPlayerAvatar(key, bitmap);
             }
         });
+
+        // In Chinese mode, resolve Chinese names for all starters & substitutes and update live
+        List<String> allNames = new ArrayList<>();
+        collectTeamPlayerNames(data.home, allNames);
+        collectTeamPlayerNames(data.away, allNames);
+        PlayerNameLocalizer.resolveChineseNamesAsync(this, allNames, (fullName, zhName) -> {
+            if (isFinishing() || isDestroyed()) return;
+            String shortZh = MatchLineupData.PlayerEntry.extractShortName(zhName);
+            String jersey = jerseyByFullName.get(fullName);
+            if (jersey != null && pitchView != null) {
+                pitchView.updatePlayerLabel(fullName, MatchLineupData.PlayerEntry.formatPitchLabel(shortZh, jersey));
+            }
+            if (currentLineupData != null) {
+                if (currentLineupData.home != null) {
+                    tvHomeRosterList.setText(formatRosterText(currentLineupData.home));
+                }
+                if (currentLineupData.away != null) {
+                    tvAwayRosterList.setText(formatRosterText(currentLineupData.away));
+                }
+            }
+        });
     }
 
-    private String formatRosterText(MatchLineupData.TeamLineup team) {
-        StringBuilder sb = new StringBuilder();
+    private void collectTeamPlayerNames(MatchLineupData.TeamLineup team, List<String> out) {
+        if (team == null) return;
+        for (MatchLineupData.PlayerEntry p : team.starters) {
+            if (!p.fullName.isEmpty()) out.add(p.fullName);
+        }
+        for (MatchLineupData.PlayerEntry s : team.substitutes) {
+            if (!s.fullName.isEmpty()) out.add(s.fullName);
+        }
+    }
+
+    private CharSequence formatRosterText(MatchLineupData.TeamLineup team) {
+        SpannableStringBuilder sb = new SpannableStringBuilder();
         sb.append(getString(R.string.lineup_starters_label)).append(":\n");
         for (MatchLineupData.PlayerEntry p : team.starters) {
-            sb.append("• ");
-            if (!p.jersey.isEmpty()) sb.append("#").append(p.jersey).append(" ");
-            sb.append(p.name);
-            if (!p.position.isEmpty()) sb.append(" [").append(p.position).append("]");
-            sb.append("\n");
+            appendPlayerLine(sb, p);
         }
+
         if (!team.substitutes.isEmpty()) {
-            sb.append("\n").append(getString(R.string.lineup_subs_label)).append(": ");
-            for (int i = 0; i < team.substitutes.size(); i++) {
-                MatchLineupData.PlayerEntry s = team.substitutes.get(i);
-                if (i > 0) sb.append(", ");
-                if (!s.jersey.isEmpty()) sb.append("#").append(s.jersey).append(" ");
-                sb.append(s.name);
+            sb.append("\n").append(getString(R.string.lineup_subs_label)).append(":\n");
+            // Sort substitutes so players who came on appear first, ordered by minute
+            List<MatchLineupData.PlayerEntry> sortedSubs = new ArrayList<>(team.substitutes);
+            Collections.sort(sortedSubs, (a, b) -> {
+                if (a.subbedIn != b.subbedIn) return a.subbedIn ? -1 : 1;
+                return Integer.compare(parseMinuteNum(a.subInMinute), parseMinuteNum(b.subInMinute));
+            });
+            for (MatchLineupData.PlayerEntry s : sortedSubs) {
+                appendPlayerLine(sb, s);
             }
         }
-        return sb.toString().trim();
+        // Trim trailing newline
+        while (sb.length() > 0 && sb.charAt(sb.length() - 1) == '\n') {
+            sb.delete(sb.length() - 1, sb.length());
+        }
+        return sb;
+    }
+
+    private void appendPlayerLine(SpannableStringBuilder sb, MatchLineupData.PlayerEntry p) {
+        sb.append("• ");
+        if (!p.jersey.isEmpty()) {
+            sb.append("#").append(p.jersey).append(" ");
+        }
+        sb.append(PlayerNameLocalizer.getImmediateDisplayName(p.fullName, p.name));
+        if (!p.position.isEmpty()) {
+            sb.append(" [").append(p.position).append("]");
+        }
+
+        // Green ↑ for subbed in, Red ↓ for subbed out (with minute)
+        if (p.subbedIn) {
+            String tag = "  ↑" + p.subInMinute;
+            int start = sb.length();
+            sb.append(tag);
+            sb.setSpan(new ForegroundColorSpan(COLOR_SUB_IN_GREEN), start, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new StyleSpan(Typeface.BOLD), start, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        if (p.subbedOut) {
+            String tag = "  ↓" + p.subOutMinute;
+            int start = sb.length();
+            sb.append(tag);
+            sb.setSpan(new ForegroundColorSpan(COLOR_SUB_OUT_RED), start, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new StyleSpan(Typeface.BOLD), start, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+
+        // Goals & Cards
+        if (p.goals > 0) {
+            sb.append(p.goals == 1 ? "  ⚽" : ("  ⚽×" + p.goals));
+        }
+        for (int i = 0; i < Math.min(p.yellowCards, 2); i++) {
+            sb.append("  🟨");
+        }
+        if (p.redCards > 0) {
+            sb.append("  🟥");
+        }
+        sb.append("\n");
+    }
+
+    private static int parseMinuteNum(String minuteStr) {
+        if (minuteStr == null || minuteStr.isEmpty()) return 999;
+        String digits = minuteStr.replaceAll("[^0-9].*", "");
+        if (digits.isEmpty()) return 999;
+        try {
+            return Integer.parseInt(digits);
+        } catch (NumberFormatException e) {
+            return 999;
+        }
     }
 
     @Override

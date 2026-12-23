@@ -3,6 +3,7 @@ package com.pitchboard.football;
 import com.pitchboard.football.data.AppSettings;
 import com.pitchboard.football.data.FootballApiClient;
 import com.pitchboard.football.data.PlayerAvatarLoader;
+import com.pitchboard.football.data.PlayerNameLocalizer;
 import com.pitchboard.football.data.TeamNameLocalizer;
 import com.pitchboard.football.model.FormationPresets;
 import com.pitchboard.football.model.LeagueRound;
@@ -154,5 +155,14 @@ public class PitchBoardUnitTest {
         assertFalse(PlayerAvatarLoader.teamsMatch(
                 PlayerAvatarLoader.normalizeForMatch("Real Betis"),
                 PlayerAvatarLoader.normalizeForMatch("Bayern Munich")));
+
+        // Verify multilingual player name localization (zh / en / es)
+        assertEquals("乌奈·西蒙", PlayerNameLocalizer.getImmediateDisplayName("Unai Simón", "U. Simón", "zh"));
+        assertEquals("西蒙", PlayerNameLocalizer.getImmediatePitchShortName("Unai Simón", "U. Simón", "zh"));
+        assertEquals("Unai Simon", PlayerNameLocalizer.getImmediateDisplayName("Unai Simón", "U. Simón", "en"));
+        assertEquals("Simon", PlayerNameLocalizer.getImmediatePitchShortName("Unai Simón", "U. Simón", "en"));
+        assertEquals("Unai Simón", PlayerNameLocalizer.getImmediateDisplayName("Unai Simón", "U. Simón", "es"));
+        assertEquals("Simón", PlayerNameLocalizer.getImmediatePitchShortName("Unai Simón", "U. Simón", "es"));
+        assertEquals("艾默里克·拉波特", PlayerNameLocalizer.cleanChinesePlayerName("艾默里克·拉波特（西班牙足球运动员）"));
     }
 }

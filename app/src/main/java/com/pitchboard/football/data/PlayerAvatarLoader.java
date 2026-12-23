@@ -1,7 +1,8 @@
 package com.pitchboard.football.data;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
@@ -12,18 +13,20 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.LruCache;
 
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.bumptech.glide.request.FutureTarget;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -33,9 +36,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Fetches circular-cropped studio player headshots asynchronously with in-memory LruCache.
- * Uses direct-access football player lookup (works globally including mainland China without VPN)
- * and matches club name to disambiguate players who share the same name.
+ * Fetches circular-cropped studio player headshots via Glide (memory + persistent disk cache)
+ * and persists resolved player avatar URLs in SharedPreferences for instant repeat loads.
  */
 public final class PlayerAvatarLoader {
 
@@ -53,9 +55,10 @@ public final class PlayerAvatarLoader {
         void onAvatarLoaded(String playerKey, Bitmap circularBitmap);
     }
 
+    private static final String PREFS_URLS = "pitchboard_avatar_urls";
     private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36";
-    private static final String NO_IMAGE = "";
-    private static final int AVATAR_PX = 120;
+    private static final String NO_IMAGE = "__NONE__";
+    private static final int AVATAR_PX = 128;
 
     private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(6);
     private static final Map<String, String> URL_CACHE = new ConcurrentHashMap<>();
@@ -73,8 +76,10 @@ public final class PlayerAvatarLoader {
     private PlayerAvatarLoader() {
     }
 
-    public static void loadAvatars(List<PlayerQuery> queries, Callback callback) {
-        if (queries == null || queries.isEmpty() || callback == null) return;
+    public static void loadAvatars(Context context, List<PlayerQuery> queries, Callback callback) {
+        if (context == null || queries == null || queries.isEmpty() || callback == null) return;
+        final Context appContext = context.getApplicationContext();
+        final SharedPreferences urlPrefs = appContext.getSharedPreferences(PREFS_URLS, Context.MODE_PRIVATE);
 
         Map<String, String> dedup = new LinkedHashMap<>();
         for (PlayerQuery q : queries) {
@@ -88,34 +93,57 @@ public final class PlayerAvatarLoader {
             final String teamName = entry.getValue();
 
             Bitmap cached = AndroidCaches.BITMAP_CACHE.get(playerKey);
-            if (cached != null) {
+            if (cached != null && !cached.isRecycled()) {
                 callback.onAvatarLoaded(playerKey, cached);
-                continue;
-            }
-
-            String cachedUrl = URL_CACHE.get(playerKey);
-            if (NO_IMAGE.equals(cachedUrl)) {
                 continue;
             }
 
             EXECUTOR.execute(() -> {
                 String imgUrl = URL_CACHE.get(playerKey);
                 if (imgUrl == null) {
-                    imgUrl = resolveAvatarUrl(playerKey, teamName);
-                    URL_CACHE.put(playerKey, imgUrl == null ? NO_IMAGE : imgUrl);
+                    imgUrl = urlPrefs.getString(playerKey, null);
+                    if (imgUrl != null) {
+                        URL_CACHE.put(playerKey, imgUrl);
+                    }
                 }
-                if (imgUrl == null || imgUrl.isEmpty()) return;
+                if (imgUrl == null) {
+                    String resolved = resolveAvatarUrl(playerKey, teamName);
+                    imgUrl = (resolved == null || resolved.isEmpty()) ? NO_IMAGE : resolved;
+                    URL_CACHE.put(playerKey, imgUrl);
+                    if (!NO_IMAGE.equals(imgUrl)) {
+                        urlPrefs.edit().putString(playerKey, imgUrl).apply();
+                    }
+                }
+                if (NO_IMAGE.equals(imgUrl) || imgUrl.isEmpty()) return;
 
-                Bitmap raw = fetchBitmap(imgUrl);
-                if (raw == null) return;
-                Bitmap circle = cropToCircle(raw, AVATAR_PX);
-                if (raw != circle) {
-                    raw.recycle();
-                }
+                Bitmap circle = loadCircularViaGlide(appContext, imgUrl);
                 if (circle == null) return;
                 AndroidCaches.BITMAP_CACHE.put(playerKey, circle);
                 AndroidCaches.MAIN_HANDLER.post(() -> callback.onAvatarLoaded(playerKey, circle));
             });
+        }
+    }
+
+    private static Bitmap loadCircularViaGlide(Context appContext, String imageUrl) {
+        FutureTarget<Bitmap> future = null;
+        try {
+            future = Glide.with(appContext)
+                    .asBitmap()
+                    .load(imageUrl)
+                    .diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .submit(AVATAR_PX, AVATAR_PX);
+            Bitmap raw = future.get();
+            if (raw == null || raw.isRecycled()) return null;
+            return cropToCircle(raw, AVATAR_PX);
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (future != null) {
+                try {
+                    Glide.with(appContext).clear(future);
+                } catch (Exception ignored) {
+                }
+            }
         }
     }
 
@@ -128,7 +156,6 @@ public final class PlayerAvatarLoader {
             }
         }
         if (id == null) {
-            // Try last two tokens if player has a long 3+ word compound name
             String[] parts = fullName.trim().split("\\s+");
             if (parts.length >= 3) {
                 String shorter = parts[0] + " " + parts[parts.length - 1];
@@ -208,27 +235,6 @@ public final class PlayerAvatarLoader {
             }
         }
         return false;
-    }
-
-    private static Bitmap fetchBitmap(String urlStr) {
-        HttpURLConnection conn = null;
-        try {
-            conn = (HttpURLConnection) new URL(urlStr).openConnection();
-            conn.setConnectTimeout(6000);
-            conn.setReadTimeout(8000);
-            conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("User-Agent", USER_AGENT);
-            if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
-                return null;
-            }
-            try (InputStream in = conn.getInputStream()) {
-                return BitmapFactory.decodeStream(in);
-            }
-        } catch (Exception ignored) {
-            return null;
-        } finally {
-            if (conn != null) conn.disconnect();
-        }
     }
 
     private static Bitmap cropToCircle(Bitmap src, int sizePx) {

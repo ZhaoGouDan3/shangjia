@@ -42,6 +42,13 @@ public class TacticsPitchView extends View {
     private final Paint numberPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint labelBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint yellowCardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint redCardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cardStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint subUpPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint subDownPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint subTimePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint goalCountPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ballWhitePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ballDarkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -112,8 +119,40 @@ public class TacticsPitchView extends View {
         labelPaint.setTextSize(9.5f * density);
         labelPaint.setFakeBoldText(true);
 
-        labelBgPaint.setColor(Color.argb(150, 10, 28, 18));
+        labelBgPaint.setColor(Color.argb(170, 10, 28, 18));
         labelBgPaint.setStyle(Paint.Style.FILL);
+
+        yellowCardPaint.setColor(Color.parseColor("#F6C026"));
+        yellowCardPaint.setStyle(Paint.Style.FILL);
+
+        redCardPaint.setColor(Color.parseColor("#E53935"));
+        redCardPaint.setStyle(Paint.Style.FILL);
+
+        cardStrokePaint.setColor(Color.argb(180, 20, 20, 20));
+        cardStrokePaint.setStyle(Paint.Style.STROKE);
+        cardStrokePaint.setStrokeWidth(0.8f * density);
+
+        subUpPaint.setColor(Color.parseColor("#2ECC71"));
+        subUpPaint.setStyle(Paint.Style.FILL_AND_STROKE);
+        subUpPaint.setStrokeWidth(1.4f * density);
+        subUpPaint.setStrokeCap(Paint.Cap.ROUND);
+        subUpPaint.setStrokeJoin(Paint.Join.ROUND);
+
+        subDownPaint.setColor(Color.parseColor("#FF5252"));
+        subDownPaint.setStyle(Paint.Style.FILL_AND_STROKE);
+        subDownPaint.setStrokeWidth(1.4f * density);
+        subDownPaint.setStrokeCap(Paint.Cap.ROUND);
+        subDownPaint.setStrokeJoin(Paint.Join.ROUND);
+
+        subTimePaint.setColor(Color.WHITE);
+        subTimePaint.setTextAlign(Paint.Align.LEFT);
+        subTimePaint.setTextSize(8.2f * density);
+        subTimePaint.setFakeBoldText(true);
+
+        goalCountPaint.setColor(Color.WHITE);
+        goalCountPaint.setTextAlign(Paint.Align.LEFT);
+        goalCountPaint.setTextSize(8.2f * density);
+        goalCountPaint.setFakeBoldText(true);
 
         ballWhitePaint.setColor(Color.WHITE);
         ballDarkPaint.setColor(Color.parseColor("#1A1A1A"));
@@ -156,6 +195,18 @@ public class TacticsPitchView extends View {
         if (avatarKey == null || avatarKey.isEmpty() || circularBitmap == null) return;
         avatarBitmaps.put(avatarKey, circularBitmap);
         invalidate();
+    }
+
+    public void updatePlayerLabel(String avatarKey, String newLabel) {
+        if (avatarKey == null || avatarKey.isEmpty() || newLabel == null) return;
+        boolean changed = false;
+        for (PlayerToken t : tokens) {
+            if (avatarKey.equals(t.avatarKey) && !newLabel.equals(t.label)) {
+                t.label = newLabel;
+                changed = true;
+            }
+        }
+        if (changed) invalidate();
     }
 
     public void setDrawMode(boolean enabled) {
@@ -257,6 +308,20 @@ public class TacticsPitchView extends View {
                 canvas.drawText(numText, cx, cy + textBaselineOffset, numberPaint);
             }
 
+            // Substitution badge to the RIGHT of the avatar (green ↑ for sub-in, red ↓ for sub-out)
+            if (t.subbedOut || t.subbedIn) {
+                drawSubBadgeRight(canvas, cx, cy, tokenRadius, w, t);
+            }
+
+            // Cards & goals badge row BETWEEN the avatar and the name·jersey pill
+            boolean hasMidBadges = (t.goals > 0 || t.yellowCards > 0 || t.redCards > 0);
+            float midRowBottom = cy + tokenRadius + 2.5f * density;
+            if (hasMidBadges) {
+                float badgeCenterY = cy + tokenRadius + 5.5f * density;
+                drawEventBadgesBetween(canvas, cx, badgeCenterY, t);
+                midRowBottom = cy + tokenRadius + 11.5f * density;
+            }
+
             if (t.label != null && !t.label.isEmpty()) {
                 float tw = labelPaint.measureText(t.label);
                 float padH = 4f * density;
@@ -265,7 +330,7 @@ public class TacticsPitchView extends View {
                 float maxCx = w - 4f * density - halfW;
                 float labelCx = (minCx <= maxCx) ? clamp(cx, minCx, maxCx) : w / 2f;
                 float labelH = 12.5f * density;
-                float labelTop = Math.min(cy + tokenRadius + 2.5f * density, h - labelH - 3f * density);
+                float labelTop = Math.min(midRowBottom, h - labelH - 3f * density);
                 RectF bg = new RectF(labelCx - halfW, labelTop, labelCx + halfW, labelTop + labelH);
                 canvas.drawRoundRect(bg, 4f * density, 4f * density, labelBgPaint);
                 canvas.drawText(t.label, labelCx, labelTop + labelH - 2.6f * density, labelPaint);
@@ -279,6 +344,120 @@ public class TacticsPitchView extends View {
         canvas.drawCircle(bx, by, ballRadius, ballWhitePaint);
         canvas.drawCircle(bx, by, ballRadius, ballDarkPaint);
         canvas.drawCircle(bx, by, ballRadius * 0.34f, ballDarkPaint);
+    }
+
+    private void drawEventBadgesBetween(Canvas canvas, float cx, float cy, PlayerToken t) {
+        float cardW = 5.6f * density;
+        float cardH = 7.8f * density;
+        float ballR = 4.0f * density;
+        float gap = 3.0f * density;
+
+        String goalCountText = t.goals > 1 ? ("×" + t.goals) : "";
+        float goalTextW = goalCountText.isEmpty() ? 0f : (goalCountPaint.measureText(goalCountText) + 1.5f * density);
+        int yellowDrawCount = Math.min(t.yellowCards, 2);
+        int redDrawCount = Math.min(t.redCards, 1);
+
+        float totalW = 0f;
+        int groups = 0;
+        if (yellowDrawCount > 0) {
+            totalW += cardW + (yellowDrawCount > 1 ? 3.0f * density : 0f);
+            groups++;
+        }
+        if (redDrawCount > 0) {
+            if (groups > 0) totalW += gap;
+            totalW += cardW;
+            groups++;
+        }
+        if (t.goals > 0) {
+            if (groups > 0) totalW += gap;
+            totalW += ballR * 2f + goalTextW;
+        }
+
+        float padH = 3.5f * density;
+        float pillH = 10.0f * density;
+        RectF pillBg = new RectF(cx - totalW / 2f - padH, cy - pillH / 2f, cx + totalW / 2f + padH, cy + pillH / 2f);
+        canvas.drawRoundRect(pillBg, 4f * density, 4f * density, labelBgPaint);
+
+        float x = cx - totalW / 2f;
+        boolean drewPrev = false;
+
+        if (yellowDrawCount > 0) {
+            for (int i = 0; i < yellowDrawCount; i++) {
+                float ox = x + i * 3.0f * density;
+                RectF r = new RectF(ox, cy - cardH / 2f, ox + cardW, cy + cardH / 2f);
+                canvas.drawRoundRect(r, 1.2f * density, 1.2f * density, yellowCardPaint);
+                canvas.drawRoundRect(r, 1.2f * density, 1.2f * density, cardStrokePaint);
+            }
+            x += cardW + (yellowDrawCount > 1 ? 3.0f * density : 0f);
+            drewPrev = true;
+        }
+
+        if (redDrawCount > 0) {
+            if (drewPrev) x += gap;
+            RectF r = new RectF(x, cy - cardH / 2f, x + cardW, cy + cardH / 2f);
+            canvas.drawRoundRect(r, 1.2f * density, 1.2f * density, redCardPaint);
+            canvas.drawRoundRect(r, 1.2f * density, 1.2f * density, cardStrokePaint);
+            x += cardW;
+            drewPrev = true;
+        }
+
+        if (t.goals > 0) {
+            if (drewPrev) x += gap;
+            float bcx = x + ballR;
+            canvas.drawCircle(bcx, cy, ballR, ballWhitePaint);
+            canvas.drawCircle(bcx, cy, ballR, ballDarkPaint);
+            canvas.drawCircle(bcx, cy, ballR * 0.36f, ballDarkPaint);
+            if (!goalCountText.isEmpty()) {
+                Paint.FontMetrics fm = goalCountPaint.getFontMetrics();
+                float textY = cy - (fm.ascent + fm.descent) / 2f;
+                canvas.drawText(goalCountText, bcx + ballR + 1.5f * density, textY, goalCountPaint);
+            }
+        }
+    }
+
+    private void drawSubBadgeRight(Canvas canvas, float cx, float cy, float tokenRadius, int viewWidth, PlayerToken t) {
+        boolean isSubOut = t.subbedOut;
+        String minute = isSubOut ? t.subOutMinute : t.subInMinute;
+        float arrowW = 6.0f * density;
+        float arrowH = 7.5f * density;
+        float textW = minute.isEmpty() ? 0f : (subTimePaint.measureText(minute) + 2f * density);
+        float padH = 3.0f * density;
+        float pillW = padH * 2f + arrowW + textW;
+        float pillH = 11.5f * density;
+
+        float left = cx + tokenRadius + 2.0f * density;
+        if (left + pillW > viewWidth - 2f * density) {
+            left = viewWidth - pillW - 2f * density;
+        }
+        float badgeCy = cy - tokenRadius * 0.35f;
+        RectF bg = new RectF(left, badgeCy - pillH / 2f, left + pillW, badgeCy + pillH / 2f);
+        canvas.drawRoundRect(bg, 4f * density, 4f * density, labelBgPaint);
+
+        float arrowCx = left + padH + arrowW / 2f;
+        float topY = badgeCy - arrowH / 2f;
+        float botY = badgeCy + arrowH / 2f;
+        Paint arrowPaint = isSubOut ? subDownPaint : subUpPaint;
+
+        // Draw crisp vector arrow (green ↑ for subbed in, red ↓ for subbed out)
+        canvas.drawLine(arrowCx, topY + 1.0f * density, arrowCx, botY - 1.0f * density, arrowPaint);
+        Path head = new Path();
+        if (isSubOut) {
+            head.moveTo(arrowCx, botY);
+            head.lineTo(arrowCx - 2.6f * density, botY - 3.0f * density);
+            head.lineTo(arrowCx + 2.6f * density, botY - 3.0f * density);
+        } else {
+            head.moveTo(arrowCx, topY);
+            head.lineTo(arrowCx - 2.6f * density, topY + 3.0f * density);
+            head.lineTo(arrowCx + 2.6f * density, topY + 3.0f * density);
+        }
+        head.close();
+        canvas.drawPath(head, arrowPaint);
+
+        if (!minute.isEmpty()) {
+            Paint.FontMetrics fm = subTimePaint.getFontMetrics();
+            float textY = badgeCy - (fm.ascent + fm.descent) / 2f;
+            canvas.drawText(minute, left + padH + arrowW + 1.5f * density, textY, subTimePaint);
+        }
     }
 
     private void drawPitchLines(Canvas canvas) {

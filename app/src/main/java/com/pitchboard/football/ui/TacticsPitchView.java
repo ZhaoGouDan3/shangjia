@@ -176,7 +176,7 @@ public class TacticsPitchView extends View {
         if (w <= 0 || h <= 0) return;
 
         // 1. Alternating mowed turf stripes
-        int stripes = 10;
+        int stripes = 12;
         float stripeH = (float) h / stripes;
         for (int i = 0; i < stripes; i++) {
             canvas.drawRect(0, i * stripeH, w, (i + 1) * stripeH + 1f,
@@ -195,7 +195,8 @@ public class TacticsPitchView extends View {
         }
 
         // 4. Player tokens
-        float tokenRadius = Math.max(12f * density, Math.min(pitchRect.width(), pitchRect.height()) * 0.042f);
+        float tokenRadius = Math.min(15.5f * density,
+                Math.max(11.5f * density, Math.min(pitchRect.width(), pitchRect.height()) * 0.039f));
         numberPaint.setTextSize(tokenRadius * 0.82f);
         Paint.FontMetrics fm = numberPaint.getFontMetrics();
         float textBaselineOffset = -(fm.ascent + fm.descent) / 2f;
@@ -218,8 +219,8 @@ public class TacticsPitchView extends View {
                 float minCx = 4f * density + halfW;
                 float maxCx = w - 4f * density - halfW;
                 float labelCx = (minCx <= maxCx) ? clamp(cx, minCx, maxCx) : w / 2f;
-                float labelTop = cy + tokenRadius + 2f * density;
                 float labelH = 12.5f * density;
+                float labelTop = Math.min(cy + tokenRadius + 2f * density, h - labelH - 3f * density);
                 RectF bg = new RectF(labelCx - halfW, labelTop, labelCx + halfW, labelTop + labelH);
                 canvas.drawRoundRect(bg, 4f * density, 4f * density, labelBgPaint);
                 canvas.drawText(t.label, labelCx, labelTop + labelH - 2.6f * density, labelPaint);

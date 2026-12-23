@@ -500,9 +500,9 @@ public class FootballApiClient {
             return Integer.compare(positionLateralRank(a.position), positionLateralRank(b.position));
         });
 
-        // Place Goalkeeper
+        // Place Goalkeeper with room for name label inside the pitch
         if (gk != null) {
-            float gkY = isHome ? 0.94f : 0.06f;
+            float gkY = isHome ? 0.925f : 0.06f;
             out.add(makeToken(gk, isHome, true, 0.50f, gkY));
         }
 
@@ -519,9 +519,8 @@ public class FootballApiClient {
 
             // Depth fraction 0 (back line) .. 1 (front line)
             float frac = numRows == 1 ? 0.5f : (float) r / (numRows - 1);
-            // Home spans y = 0.835 (defense) -> 0.555 (striker); Away spans y = 0.165 -> 0.435
-            // Leaves clean clearance above halfway line for away striker's name label
-            float y = isHome ? (0.835f - frac * 0.28f) : (0.165f + frac * 0.27f);
+            // Home spans y = 0.815 (defense) -> 0.555 (striker); Away spans y = 0.175 -> 0.430
+            float y = isHome ? (0.815f - frac * 0.26f) : (0.175f + frac * 0.255f);
 
             for (int c = 0; c < count; c++) {
                 float x = computeRowX(c, count);

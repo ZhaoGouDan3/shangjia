@@ -14,11 +14,13 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.pitchboard.football.ui.HistoryFragment;
+import com.pitchboard.football.ui.LeaguesFragment;
 import com.pitchboard.football.ui.ScoreboardFragment;
 import com.pitchboard.football.ui.TacticsFragment;
 
 public class MainActivity extends AppCompatActivity implements ScoreboardFragment.OnMatchSavedListener {
 
+    private LeaguesFragment leaguesFragment;
     private ScoreboardFragment scoreboardFragment;
     private TacticsFragment tacticsFragment;
     private HistoryFragment historyFragment;
@@ -47,27 +49,33 @@ public class MainActivity extends AppCompatActivity implements ScoreboardFragmen
         });
 
         if (savedInstanceState == null) {
+            leaguesFragment = new LeaguesFragment();
             scoreboardFragment = new ScoreboardFragment();
             tacticsFragment = new TacticsFragment();
             historyFragment = new HistoryFragment();
-            activeFragment = scoreboardFragment;
+            activeFragment = leaguesFragment;
 
             getSupportFragmentManager().beginTransaction()
                     .add(R.id.fragmentContainer, historyFragment, "history").hide(historyFragment)
                     .add(R.id.fragmentContainer, tacticsFragment, "tactics").hide(tacticsFragment)
-                    .add(R.id.fragmentContainer, scoreboardFragment, "scoreboard")
+                    .add(R.id.fragmentContainer, scoreboardFragment, "scoreboard").hide(scoreboardFragment)
+                    .add(R.id.fragmentContainer, leaguesFragment, "leagues")
                     .commit();
         } else {
+            leaguesFragment = (LeaguesFragment) getSupportFragmentManager().findFragmentByTag("leagues");
             scoreboardFragment = (ScoreboardFragment) getSupportFragmentManager().findFragmentByTag("scoreboard");
             tacticsFragment = (TacticsFragment) getSupportFragmentManager().findFragmentByTag("tactics");
             historyFragment = (HistoryFragment) getSupportFragmentManager().findFragmentByTag("history");
-            activeFragment = scoreboardFragment;
+            activeFragment = leaguesFragment != null ? leaguesFragment : scoreboardFragment;
         }
 
         BottomNavigationView bottomNav = findViewById(R.id.bottomNav);
         bottomNav.setOnItemSelectedListener(item -> {
             int id = item.getItemId();
-            if (id == R.id.nav_scoreboard) {
+            if (id == R.id.nav_leagues) {
+                switchTo(leaguesFragment);
+                return true;
+            } else if (id == R.id.nav_scoreboard) {
                 switchTo(scoreboardFragment);
                 return true;
             } else if (id == R.id.nav_tactics) {

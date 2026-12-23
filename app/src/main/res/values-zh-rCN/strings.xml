@@ -3,6 +3,7 @@
     <string name="app_name">PitchBoard 绿茵计分板</string>
     <string name="app_subtitle">足球计分计时 &amp; 战术阵型板</string>
 
+    <string name="nav_leagues">五大联赛</string>
     <string name="nav_scoreboard">计分计时</string>
     <string name="nav_tactics">战术板</string>
     <string name="nav_history">战绩记录</string>
@@ -68,5 +69,33 @@
 
     <string name="menu_about">关于与隐私</string>
     <string name="about_title">关于 PitchBoard</string>
-    <string name="about_message">PitchBoard v1.0.0\n\n专为业余足球队、裁判与教练打造的离线计分计时与互动战术板工具。\n\n隐私声明：\n• 100% 纯离线运行，不申请任何联网或敏感权限。\n• 所有比赛记录与阵型仅保存在您的本地设备中。\n• 不收集、不上传、不共享任何个人数据。</string>
+    <string name="about_message">PitchBoard v1.1.0\n\n集五大联赛实时积分榜、每轮比赛首发阵型查看、业余足球计分计时与互动战术板于一体的足球工具。\n\n隐私声明：\n• 联网权限仅用于获取公开足球联赛积分榜、赛程与首发阵型。\n• 您记录的比赛战绩仅保存在本机数据库中。\n• 不需要注册登录，不收集、不上传任何个人数据。</string>
+
+    <string name="league_eng">英超</string>
+    <string name="league_esp">西甲</string>
+    <string name="league_ger">德甲</string>
+    <string name="league_ita">意甲</string>
+    <string name="league_fra">法甲</string>
+
+    <string name="tab_standings">积分榜</string>
+    <string name="tab_rounds_lineups">每轮赛程/阵型</string>
+    <string name="btn_refresh">刷新</string>
+    <string name="round_label">第 %1$d 轮（%2$s）</string>
+
+    <string name="col_team">球队</string>
+    <string name="col_played">赛</string>
+    <string name="col_wdl">胜/平/负</string>
+    <string name="col_gd">净胜</string>
+    <string name="col_pts">积分</string>
+
+    <string name="tap_view_formation">点击查看本场首发阵型与名单 ›</string>
+    <string name="league_load_error">加载数据失败，请检查网络连接后点击刷新。</string>
+    <string name="league_no_matches">本轮暂无比赛数据。</string>
+
+    <string name="lineup_screen_title">比赛首发阵型</string>
+    <string name="lineup_pitch_hint">蓝队为主队（下方）· 红队为客队（上方），可直接拖拽球员或画战术箭头。</string>
+    <string name="lineup_not_available">本场比赛暂未公布官方首发阵型（通常在开球前 1 小时左右公布）。</string>
+    <string name="lineup_starters_label">首发 11 人</string>
+    <string name="lineup_subs_label">替补名单</string>
+    <string name="lineup_formation_unknown">阵型待公布</string>
 </resources>

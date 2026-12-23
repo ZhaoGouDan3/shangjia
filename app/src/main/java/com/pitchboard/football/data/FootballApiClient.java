@@ -1,0 +1,557 @@
+package com.pitchboard.football.data;
+
+import com.pitchboard.football.model.FormationPresets;
+import com.pitchboard.football.model.LeagueMatch;
+import com.pitchboard.football.model.LeagueRound;
+import com.pitchboard.football.model.MatchLineupData;
+import com.pitchboard.football.model.StandingRow;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TimeZone;
+
+/**
+ * Fetches live Top 5 European football standings, rounds, matches, and lineups
+ * from public ESPN Web API endpoints without requiring any API key.
+ */
+public class FootballApiClient {
+
+    private static final String BASE_V2 = "https://site.web.api.espn.com/apis/v2/sports/soccer/";
+    private static final String BASE_SITE = "https://site.web.api.espn.com/apis/site/v2/sports/soccer/";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36";
+
+    private static final Map<String, List<StandingRow>> standingsCache = new HashMap<>();
+    private static final Map<String, List<LeagueRound>> roundsCache = new HashMap<>();
+    private static final Map<String, List<LeagueMatch>> roundMatchesCache = new HashMap<>();
+    private static final Map<String, MatchLineupData> lineupCache = new HashMap<>();
+
+    public static void clearCacheForLeague(String leagueCode) {
+        standingsCache.remove(leagueCode);
+        roundsCache.remove(leagueCode);
+        List<String> keysToRemove = new ArrayList<>();
+        for (String k : roundMatchesCache.keySet()) {
+            if (k.startsWith(leagueCode + ":")) {
+                keysToRemove.add(k);
+            }
+        }
+        for (String k : keysToRemove) {
+            roundMatchesCache.remove(k);
+        }
+    }
+
+    public static List<StandingRow> fetchStandings(String leagueCode, boolean forceRefresh) throws IOException, JSONException {
+        if (!forceRefresh && standingsCache.containsKey(leagueCode)) {
+            return standingsCache.get(leagueCode);
+        }
+        String raw = httpGet(BASE_V2 + leagueCode + "/standings");
+        List<StandingRow> rows = parseStandingsJson(raw);
+        standingsCache.put(leagueCode, rows);
+        return rows;
+    }
+
+    public static List<LeagueRound> fetchSeasonRounds(String leagueCode, boolean forceRefresh) throws IOException, JSONException {
+        if (!forceRefresh && roundsCache.containsKey(leagueCode)) {
+            return roundsCache.get(leagueCode);
+        }
+        String raw = httpGet(BASE_SITE + leagueCode + "/scoreboard");
+        List<LeagueRound> rounds = parseCalendarToRounds(raw);
+        roundsCache.put(leagueCode, rounds);
+        return rounds;
+    }
+
+    public static List<LeagueMatch> fetchRoundMatches(String leagueCode, LeagueRound round, boolean forceRefresh)
+            throws IOException, JSONException {
+        String cacheKey = leagueCode + ":" + round.roundNumber;
+        if (!forceRefresh && roundMatchesCache.containsKey(cacheKey)) {
+            return roundMatchesCache.get(cacheKey);
+        }
+        Map<String, LeagueMatch> dedup = new LinkedHashMap<>();
+        for (String dateKey : round.dateKeys) {
+            String raw = httpGet(BASE_SITE + leagueCode + "/scoreboard?dates=" + dateKey);
+            List<LeagueMatch> dayMatches = parseScoreboardMatches(leagueCode, raw);
+            for (LeagueMatch m : dayMatches) {
+                dedup.put(m.eventId, m);
+            }
+        }
+        List<LeagueMatch> result = new ArrayList<>(dedup.values());
+        roundMatchesCache.put(cacheKey, result);
+        return result;
+    }
+
+    public static MatchLineupData fetchMatchLineup(String leagueCode, String eventId, boolean forceRefresh)
+            throws IOException, JSONException {
+        String key = leagueCode + ":" + eventId;
+        if (!forceRefresh && lineupCache.containsKey(key)) {
+            return lineupCache.get(key);
+        }
+        String raw = httpGet(BASE_SITE + leagueCode + "/summary?event=" + eventId);
+        MatchLineupData data = parseMatchLineupJson(raw);
+        lineupCache.put(key, data);
+        return data;
+    }
+
+    public static int findBestDefaultRoundIndex(List<LeagueRound> rounds) {
+        if (rounds == null || rounds.isEmpty()) return 0;
+        SimpleDateFormat fmt = new SimpleDateFormat("yyyyMMdd", Locale.US);
+        String today = fmt.format(new Date());
+        int lastPastIdx = 0;
+        for (int i = 0; i < rounds.size(); i++) {
+            List<String> dates = rounds.get(i).dateKeys;
+            if (!dates.isEmpty() && dates.get(0).compareTo(today) <= 0) {
+                lastPastIdx = i;
+            }
+        }
+        return lastPastIdx;
+    }
+
+    public static List<StandingRow> parseStandingsJson(String raw) throws JSONException {
+        List<StandingRow> rows = new ArrayList<>();
+        JSONObject root = new JSONObject(raw);
+        JSONArray children = root.optJSONArray("children");
+        if (children == null || children.length() == 0) return rows;
+
+        JSONObject standingsObj = children.getJSONObject(0).optJSONObject("standings");
+        if (standingsObj == null) return rows;
+
+        JSONArray entries = standingsObj.optJSONArray("entries");
+        if (entries == null) return rows;
+
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject entry = entries.getJSONObject(i);
+            JSONObject team = entry.optJSONObject("team");
+            String displayName = team != null ? team.optString("displayName", "-") : "-";
+            String shortName = team != null ? team.optString("shortDisplayName", displayName) : displayName;
+
+            int rank = i + 1;
+            int played = 0, wins = 0, draws = 0, losses = 0, points = 0;
+            String gd = "0";
+
+            JSONArray stats = entry.optJSONArray("stats");
+            if (stats != null) {
+                for (int j = 0; j < stats.length(); j++) {
+                    JSONObject st = stats.getJSONObject(j);
+                    String name = st.optString("name", "");
+                    switch (name) {
+                        case "rank":
+                            rank = (int) Math.round(st.optDouble("value", rank));
+                            break;
+                        case "gamesPlayed":
+                            played = (int) Math.round(st.optDouble("value", 0));
+                            break;
+                        case "wins":
+                            wins = (int) Math.round(st.optDouble("value", 0));
+                            break;
+                        case "ties":
+                            draws = (int) Math.round(st.optDouble("value", 0));
+                            break;
+                        case "losses":
+                            losses = (int) Math.round(st.optDouble("value", 0));
+                            break;
+                        case "points":
+                            points = (int) Math.round(st.optDouble("value", 0));
+                            break;
+                        case "pointDifferential":
+                            gd = st.optString("displayValue", String.valueOf((int) Math.round(st.optDouble("value", 0))));
+                            break;
+                        default:
+                            break;
+                    }
+                }
+            }
+            rows.add(new StandingRow(rank, displayName, shortName, played, wins, draws, losses, gd, points));
+        }
+
+        Collections.sort(rows, Comparator.comparingInt(a -> a.rank));
+        return rows;
+    }
+
+    public static List<LeagueRound> parseCalendarToRounds(String raw) throws JSONException {
+        List<LeagueRound> rounds = new ArrayList<>();
+        JSONObject root = new JSONObject(raw);
+        JSONArray leagues = root.optJSONArray("leagues");
+        if (leagues == null || leagues.length() == 0) return rounds;
+        JSONArray cal = leagues.getJSONObject(0).optJSONArray("calendar");
+        if (cal == null || cal.length() == 0) return rounds;
+
+        List<String> sortedDateKeys = new ArrayList<>();
+        for (int i = 0; i < cal.length(); i++) {
+            String iso = cal.optString(i, "");
+            if (iso.length() >= 10) {
+                String key = iso.substring(0, 10).replace("-", "");
+                if (!sortedDateKeys.contains(key)) {
+                    sortedDateKeys.add(key);
+                }
+            }
+        }
+        Collections.sort(sortedDateKeys);
+
+        // Group consecutive match dates within <= 2 days gap into one Matchweek / Round
+        List<String> currentGroup = new ArrayList<>();
+        Date prevDate = null;
+        int roundNum = 1;
+        SimpleDateFormat df = new SimpleDateFormat("yyyyMMdd", Locale.US);
+
+        for (String dk : sortedDateKeys) {
+            Date cur = null;
+            try {
+                cur = df.parse(dk);
+            } catch (ParseException ignored) {
+            }
+            if (prevDate != null && cur != null) {
+                long diffDays = (cur.getTime() - prevDate.getTime()) / (1000L * 60L * 60L * 24L);
+                if (diffDays > 2 || currentGroup.size() >= 4) {
+                    rounds.add(makeRound(roundNum++, currentGroup));
+                    currentGroup = new ArrayList<>();
+                }
+            }
+            currentGroup.add(dk);
+            prevDate = cur;
+        }
+        if (!currentGroup.isEmpty()) {
+            rounds.add(makeRound(roundNum, currentGroup));
+        }
+        return rounds;
+    }
+
+    private static LeagueRound makeRound(int num, List<String> keys) {
+        String first = keys.get(0);
+        String last = keys.get(keys.size() - 1);
+        String label = formatMmDd(first);
+        if (!first.equals(last)) {
+            label = label + " - " + formatMmDd(last);
+        }
+        return new LeagueRound(num, keys, label);
+    }
+
+    private static String formatMmDd(String yyyymmdd) {
+        if (yyyymmdd == null || yyyymmdd.length() < 8) return "";
+        return yyyymmdd.substring(4, 6) + "/" + yyyymmdd.substring(6, 8);
+    }
+
+    public static List<LeagueMatch> parseScoreboardMatches(String leagueCode, String raw) throws JSONException {
+        List<LeagueMatch> list = new ArrayList<>();
+        JSONObject root = new JSONObject(raw);
+        JSONArray events = root.optJSONArray("events");
+        if (events == null) return list;
+
+        for (int i = 0; i < events.length(); i++) {
+            JSONObject ev = events.getJSONObject(i);
+            String eventId = ev.optString("id", "");
+            String isoDate = ev.optString("date", "");
+            JSONArray comps = ev.optJSONArray("competitions");
+            if (comps == null || comps.length() == 0) continue;
+            JSONObject comp = comps.getJSONObject(0);
+
+            String homeTeam = "Home", awayTeam = "Away";
+            String homeScore = "-", awayScore = "-";
+            JSONArray competitors = comp.optJSONArray("competitors");
+            if (competitors != null) {
+                for (int j = 0; j < competitors.length(); j++) {
+                    JSONObject c = competitors.getJSONObject(j);
+                    String ha = c.optString("homeAway", "");
+                    JSONObject t = c.optJSONObject("team");
+                    String tName = t != null ? t.optString("shortDisplayName", t.optString("displayName", "")) : "";
+                    String score = c.optString("score", "0");
+                    if ("home".equals(ha)) {
+                        homeTeam = tName;
+                        homeScore = score;
+                    } else if ("away".equals(ha)) {
+                        awayTeam = tName;
+                        awayScore = score;
+                    }
+                }
+            }
+
+            JSONObject status = comp.optJSONObject("status");
+            JSONObject statusType = status != null ? status.optJSONObject("type") : null;
+            String state = statusType != null ? statusType.optString("state", "pre") : "pre";
+            String detail = statusType != null ? statusType.optString("shortDetail", "") : "";
+            if ("pre".equals(state)) {
+                homeScore = "-";
+                awayScore = "-";
+            }
+
+            list.add(new LeagueMatch(
+                    eventId,
+                    leagueCode,
+                    homeTeam,
+                    awayTeam,
+                    homeScore,
+                    awayScore,
+                    state,
+                    detail,
+                    formatLocalKickoff(isoDate)
+            ));
+        }
+        return list;
+    }
+
+    public static MatchLineupData parseMatchLineupJson(String raw) throws JSONException {
+        JSONObject root = new JSONObject(raw);
+        JSONArray rosters = root.optJSONArray("rosters");
+        MatchLineupData.TeamLineup home = null;
+        MatchLineupData.TeamLineup away = null;
+
+        if (rosters != null) {
+            for (int i = 0; i < rosters.length(); i++) {
+                JSONObject r = rosters.getJSONObject(i);
+                boolean isHome = "home".equalsIgnoreCase(r.optString("homeAway", ""));
+                JSONObject teamObj = r.optJSONObject("team");
+                String teamName = teamObj != null ? teamObj.optString("displayName", "") : "";
+                String formation = r.optString("formation", "");
+
+                List<MatchLineupData.PlayerEntry> starters = new ArrayList<>();
+                List<MatchLineupData.PlayerEntry> subs = new ArrayList<>();
+
+                JSONArray players = r.optJSONArray("roster");
+                if (players != null) {
+                    for (int j = 0; j < players.length(); j++) {
+                        JSONObject p = players.getJSONObject(j);
+                        boolean isStarter = p.optBoolean("starter", false);
+                        String jersey = p.optString("jersey", "");
+                        int place = p.optInt("formationPlace", 0);
+                        JSONObject ath = p.optJSONObject("athlete");
+                        String pName = ath != null
+                                ? ath.optString("shortName", ath.optString("displayName", ""))
+                                : "";
+                        JSONObject pos = p.optJSONObject("position");
+                        String posAbbr = pos != null ? pos.optString("abbreviation", "") : "";
+
+                        MatchLineupData.PlayerEntry pe = new MatchLineupData.PlayerEntry(
+                                jersey, pName, posAbbr, place, isStarter
+                        );
+                        if (isStarter) starters.add(pe);
+                        else subs.add(pe);
+                    }
+                }
+                MatchLineupData.TeamLineup tl = new MatchLineupData.TeamLineup(
+                        teamName, isHome, formation, starters, subs
+                );
+                if (isHome) home = tl;
+                else away = tl;
+            }
+        }
+        return new MatchLineupData(home, away);
+    }
+
+    /**
+     * Dynamically maps any real formation string (e.g. "4-2-3-1", "3-4-2-1", "4-3-3")
+     * and starting 11 player list into normalized pitch tokens [0..1, 0..1].
+     */
+    public static List<FormationPresets.PlayerToken> buildLineupTokens(MatchLineupData data) {
+        List<FormationPresets.PlayerToken> result = new ArrayList<>();
+        if (data == null) return result;
+        if (data.home != null && !data.home.starters.isEmpty()) {
+            result.addAll(layoutTeamOnHalf(data.home, true));
+        }
+        if (data.away != null && !data.away.starters.isEmpty()) {
+            result.addAll(layoutTeamOnHalf(data.away, false));
+        }
+        return result;
+    }
+
+    private static List<FormationPresets.PlayerToken> layoutTeamOnHalf(
+            MatchLineupData.TeamLineup team, boolean isHome
+    ) {
+        List<FormationPresets.PlayerToken> out = new ArrayList<>();
+        List<MatchLineupData.PlayerEntry> starters = new ArrayList<>(team.starters);
+
+        // Identify goalkeeper first
+        MatchLineupData.PlayerEntry gk = null;
+        for (MatchLineupData.PlayerEntry p : starters) {
+            if ("G".equalsIgnoreCase(p.position) || "GK".equalsIgnoreCase(p.position) || p.formationPlace == 1) {
+                gk = p;
+                break;
+            }
+        }
+        if (gk == null && !starters.isEmpty()) {
+            gk = starters.get(0);
+        }
+
+        List<MatchLineupData.PlayerEntry> outfield = new ArrayList<>();
+        for (MatchLineupData.PlayerEntry p : starters) {
+            if (p != gk) outfield.add(p);
+        }
+
+        // Parse formation rows (e.g. "4-2-3-1" -> [4, 2, 3, 1])
+        List<Integer> rowCounts = parseFormationRows(team.formation, outfield.size());
+
+        // Sort outfield players from defensive lines -> attacking lines, and left -> right within each line
+        Collections.sort(outfield, (a, b) -> {
+            int depthCmp = Integer.compare(positionDepthRank(a.position), positionDepthRank(b.position));
+            if (depthCmp != 0) return depthCmp;
+            return Integer.compare(positionLateralRank(a.position), positionLateralRank(b.position));
+        });
+
+        // Place Goalkeeper
+        if (gk != null) {
+            float gkY = isHome ? 0.94f : 0.06f;
+            out.add(makeToken(gk, isHome, true, 0.50f, gkY));
+        }
+
+        // Distribute outfield lines evenly between defense and midfield/attack
+        int numRows = rowCounts.size();
+        int cursor = 0;
+        for (int r = 0; r < numRows && cursor < outfield.size(); r++) {
+            int count = Math.min(rowCounts.get(r), outfield.size() - cursor);
+            List<MatchLineupData.PlayerEntry> rowPlayers = new ArrayList<>(outfield.subList(cursor, cursor + count));
+            cursor += count;
+
+            // Sort players within this tactical line left-to-right
+            Collections.sort(rowPlayers, Comparator.comparingInt(p -> positionLateralRank(p.position)));
+
+            // Depth fraction 0 (back line) .. 1 (front line)
+            float frac = numRows == 1 ? 0.5f : (float) r / (numRows - 1);
+            // Home spans y = 0.83 (defense) -> 0.54 (striker); Away mirrors y = 0.17 -> 0.46
+            float y = isHome ? (0.83f - frac * 0.29f) : (0.17f + frac * 0.29f);
+
+            for (int c = 0; c < count; c++) {
+                float x = count == 1 ? 0.50f : (0.15f + (0.70f * c / (count - 1)));
+                if (!isHome) x = 1.0f - x; // Away team faces downward so left/right mirror
+                out.add(makeToken(rowPlayers.get(c), isHome, false, x, y));
+            }
+        }
+
+        return out;
+    }
+
+    private static FormationPresets.PlayerToken makeToken(
+            MatchLineupData.PlayerEntry p, boolean isHome, boolean isGk, float nx, float ny
+    ) {
+        int num = 0;
+        try {
+            num = Integer.parseInt(p.jersey.replaceAll("[^0-9]", ""));
+        } catch (NumberFormatException ignored) {
+        }
+        return new FormationPresets.PlayerToken(num, isHome, isGk, nx, ny, p.getShortLastName());
+    }
+
+    public static List<Integer> parseFormationRows(String formation, int expectedOutfield) {
+        List<Integer> rows = new ArrayList<>();
+        if (formation != null && !formation.trim().isEmpty()) {
+            String[] parts = formation.trim().split("-");
+            int sum = 0;
+            for (String s : parts) {
+                try {
+                    int n = Integer.parseInt(s.trim());
+                    if (n > 0) {
+                        rows.add(n);
+                        sum += n;
+                    }
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            if (sum == expectedOutfield && !rows.isEmpty()) {
+                return rows;
+            }
+        }
+        // Fallback default for 10 outfield players
+        rows.clear();
+        if (expectedOutfield == 10) {
+            rows.add(4);
+            rows.add(3);
+            rows.add(3);
+        } else if (expectedOutfield > 0) {
+            rows.add(expectedOutfield);
+        }
+        return rows;
+    }
+
+    private static int positionDepthRank(String pos) {
+        if (pos == null) return 3;
+        String u = pos.toUpperCase(Locale.US);
+        if (u.startsWith("LB") || u.startsWith("RB") || u.startsWith("CD") || u.startsWith("CB") || u.equals("D") || u.contains("WB")) {
+            return 1; // Defenders
+        }
+        if (u.startsWith("DM") || u.equals("CDM")) {
+            return 2; // Defensive mids
+        }
+        if (u.equals("LM") || u.equals("RM") || u.startsWith("CM") || u.equals("M")) {
+            return 3; // Central/wide mids
+        }
+        if (u.startsWith("AM") || u.equals("LW") || u.equals("RW") || u.equals("CAM")) {
+            return 4; // Attacking mids / wingers
+        }
+        if (u.equals("F") || u.startsWith("CF") || u.startsWith("ST") || u.startsWith("FW")) {
+            return 5; // Forwards
+        }
+        return 3;
+    }
+
+    private static int positionLateralRank(String pos) {
+        if (pos == null) return 0;
+        String u = pos.toUpperCase(Locale.US);
+        if (u.equals("LB") || u.equals("LWB") || u.equals("LM") || u.equals("LW") || u.endsWith("-L")) {
+            return u.startsWith("CD") || u.startsWith("CB") || u.startsWith("CM") ? -1 : -2;
+        }
+        if (u.equals("RB") || u.equals("RWB") || u.equals("RM") || u.equals("RW") || u.endsWith("-R")) {
+            return u.startsWith("CD") || u.startsWith("CB") || u.startsWith("CM") ? 1 : 2;
+        }
+        return 0;
+    }
+
+    private static String formatLocalKickoff(String isoDate) {
+        if (isoDate == null || isoDate.length() < 16) return "";
+        try {
+            SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US);
+            in.setTimeZone(TimeZone.getTimeZone("UTC"));
+            Date d = in.parse(isoDate.substring(0, 16));
+            if (d != null) {
+                SimpleDateFormat out = new SimpleDateFormat("MM/dd HH:mm", Locale.getDefault());
+                return out.format(d);
+            }
+        } catch (ParseException ignored) {
+        }
+        return isoDate.substring(5, 16).replace("T", " ");
+    }
+
+    private static String httpGet(String urlStr) throws IOException {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setRequestMethod("GET");
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(12000);
+        conn.setRequestProperty("User-Agent", USER_AGENT);
+        conn.setRequestProperty("Accept", "application/json");
+
+        int status = conn.getResponseCode();
+        InputStream stream = (status >= 200 && status < 300) ? conn.getInputStream() : conn.getErrorStream();
+        if (stream == null) {
+            conn.disconnect();
+            throw new IOException("HTTP " + status);
+        }
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line);
+            }
+        } finally {
+            conn.disconnect();
+        }
+        if (status < 200 || status >= 300) {
+            throw new IOException("HTTP " + status);
+        }
+        return sb.toString();
+    }
+}

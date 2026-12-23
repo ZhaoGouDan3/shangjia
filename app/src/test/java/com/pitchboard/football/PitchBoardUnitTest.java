@@ -1,12 +1,16 @@
 package com.pitchboard.football;
 
+import com.pitchboard.football.data.FootballApiClient;
 import com.pitchboard.football.model.FormationPresets;
 import com.pitchboard.football.model.MatchEvent;
+import com.pitchboard.football.model.MatchLineupData;
 import com.pitchboard.football.model.MatchRecord;
 import com.pitchboard.football.ui.ScoreboardFragment;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -52,5 +56,36 @@ public class PitchBoardUnitTest {
         assertTrue(summary.contains("Home FC 2 - 1 Away Utd"));
         assertTrue(summary.contains("23'"));
         assertTrue(summary.contains("#10"));
+    }
+
+    @Test
+    public void dynamicFormationParserHandlesRealFormations() {
+        assertEquals(Arrays.asList(4, 2, 3, 1), FootballApiClient.parseFormationRows("4-2-3-1", 10));
+        assertEquals(Arrays.asList(3, 5, 2), FootballApiClient.parseFormationRows("3-5-2", 10));
+        assertEquals(Arrays.asList(4, 3, 3), FootballApiClient.parseFormationRows("", 10));
+
+        List<MatchLineupData.PlayerEntry> homeStarters = new ArrayList<>();
+        homeStarters.add(new MatchLineupData.PlayerEntry("1", "E. Martinez", "G", 1, true));
+        homeStarters.add(new MatchLineupData.PlayerEntry("2", "M. Gusto", "RB", 2, true));
+        homeStarters.add(new MatchLineupData.PlayerEntry("5", "L. Colwill", "CD-L", 6, true));
+        homeStarters.add(new MatchLineupData.PlayerEntry("4", "J. Acheampong", "CD-R", 5, true));
+        homeStarters.add(new MatchLineupData.PlayerEntry("3", "P. Chavarria", "LB", 3, true));
+        homeStarters.add(new MatchLineupData.PlayerEntry("6", "R. Lavia", "LM", 4, true));
+        homeStarters.add(new MatchLineupData.PlayerEntry("8", "M. Caicedo", "RM", 8, true));
+        homeStarters.add(new MatchLineupData.PlayerEntry("11", "P. Neto", "AM-L", 11, true));
+        homeStarters.add(new MatchLineupData.PlayerEntry("10", "M. Rogers", "AM", 10, true));
+        homeStarters.add(new MatchLineupData.PlayerEntry("7", "Estevao", "AM-R", 7, true));
+        homeStarters.add(new MatchLineupData.PlayerEntry("9", "D. Welbeck", "F", 9, true));
+
+        MatchLineupData lineup = new MatchLineupData(
+                new MatchLineupData.TeamLineup("Chelsea", true, "4-2-3-1", homeStarters, Collections.emptyList()),
+                null
+        );
+        List<FormationPresets.PlayerToken> tokens = FootballApiClient.buildLineupTokens(lineup);
+        assertEquals(11, tokens.size());
+        for (FormationPresets.PlayerToken t : tokens) {
+            assertTrue(t.nx >= 0f && t.nx <= 1f);
+            assertTrue(t.ny >= 0.50f && t.ny <= 1f);
+        }
     }
 }

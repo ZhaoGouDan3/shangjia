@@ -34,6 +34,8 @@ public class TacticsPitchView extends View {
     private final Paint gkAwayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tokenBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint numberPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint labelBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ballWhitePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ballDarkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -92,6 +94,14 @@ public class TacticsPitchView extends View {
         numberPaint.setFakeBoldText(true);
         numberPaint.setTextSize(11.5f * density);
 
+        labelPaint.setColor(Color.WHITE);
+        labelPaint.setTextAlign(Paint.Align.CENTER);
+        labelPaint.setTextSize(9.5f * density);
+        labelPaint.setFakeBoldText(true);
+
+        labelBgPaint.setColor(Color.argb(150, 10, 28, 18));
+        labelBgPaint.setStyle(Paint.Style.FILL);
+
         ballWhitePaint.setColor(Color.WHITE);
         ballDarkPaint.setColor(Color.parseColor("#1A1A1A"));
         ballDarkPaint.setStyle(Paint.Style.STROKE);
@@ -112,6 +122,16 @@ public class TacticsPitchView extends View {
     public void loadFormation(int playersPerSide, String formationName) {
         tokens.clear();
         tokens.addAll(FormationPresets.buildTokens(playersPerSide, formationName));
+        ballNx = 0.50f;
+        ballNy = 0.50f;
+        invalidate();
+    }
+
+    public void setCustomTokens(List<PlayerToken> customTokens) {
+        tokens.clear();
+        if (customTokens != null) {
+            tokens.addAll(customTokens);
+        }
         ballNx = 0.50f;
         ballNy = 0.50f;
         invalidate();
@@ -188,7 +208,18 @@ public class TacticsPitchView extends View {
                     : (t.isGoalkeeper ? gkAwayPaint : awayPaint);
             canvas.drawCircle(cx, cy, tokenRadius, fill);
             canvas.drawCircle(cx, cy, tokenRadius, tokenBorderPaint);
-            canvas.drawText(String.valueOf(t.number), cx, cy + textBaselineOffset, numberPaint);
+            String numText = t.number > 0 ? String.valueOf(t.number) : "";
+            canvas.drawText(numText, cx, cy + textBaselineOffset, numberPaint);
+
+            if (t.label != null && !t.label.isEmpty()) {
+                float tw = labelPaint.measureText(t.label);
+                float padH = 4f * density;
+                float labelTop = cy + tokenRadius + 2f * density;
+                float labelH = 12.5f * density;
+                RectF bg = new RectF(cx - tw / 2f - padH, labelTop, cx + tw / 2f + padH, labelTop + labelH);
+                canvas.drawRoundRect(bg, 4f * density, 4f * density, labelBgPaint);
+                canvas.drawText(t.label, cx, labelTop + labelH - 2.6f * density, labelPaint);
+            }
         }
 
         // 5. Soccer ball

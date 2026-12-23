@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PitchBoard</string>
+    <string name="app_subtitle">Marcador de Fútbol y Pizarra Táctica</string>
+
+    <string name="nav_leagues">Ligas</string>
+    <string name="nav_scoreboard">Marcador</string>
+    <string name="nav_tactics">Táctica</string>
+    <string name="nav_history">Historial</string>
+
+    <string name="default_home_team">Local FC</string>
+    <string name="default_away_team">Visitante</string>
+    <string name="tap_to_rename_hint">Toca el nombre del equipo para editar</string>
+
+    <string name="period_first_half">1.ª Parte</string>
+    <string name="period_second_half">2.ª Parte</string>
+    <string name="period_extra_time">Prórroga</string>
+    <string name="half_length_label">%1$d min / parte</string>
+    <string name="stoppage_format">+%1$d\'</string>
+
+    <string name="btn_start">Iniciar</string>
+    <string name="btn_pause">Pausar</string>
+    <string name="btn_reset">Reiniciar</string>
+    <string name="btn_next_half">Sig. Parte</string>
+    <string name="btn_add_stoppage">+1\' Añad.</string>
+    <string name="btn_save_match">Guardar Partido</string>
+    <string name="btn_share">Compartir</string>
+
+    <string name="event_goal">Gol</string>
+    <string name="event_yellow">Tarjeta amarilla</string>
+    <string name="event_red">Tarjeta roja</string>
+    <string name="event_corner">Córner</string>
+    <string name="btn_event_goal">⚽ Gol</string>
+    <string name="btn_event_yellow">🟨 Amar.</string>
+    <string name="btn_event_red">🟥 Roja</string>
+    <string name="btn_event_corner">🚩 Córner</string>
+    <string name="events_timeline_title">Cronología del Partido</string>
+    <string name="events_empty">Aún no hay eventos. Registra goles, tarjetas o córners arriba.</string>
+
+    <string name="dialog_rename_team">Cambiar Nombre</string>
+    <string name="dialog_team_hint">Ingresa el nombre del equipo</string>
+    <string name="dialog_log_event">Registrar %1$s (%2$s)</string>
+    <string name="dialog_player_hint">Nombre o dorsal del jugador (opcional)</string>
+    <string name="dialog_reset_title">¿Reiniciar partido actual?</string>
+    <string name="dialog_reset_msg">Se borrarán el cronómetro, el marcador y los eventos actuales.</string>
+    <string name="dialog_confirm">Confirmar</string>
+    <string name="dialog_cancel">Cancelar</string>
+    <string name="dialog_ok">Aceptar</string>
+    <string name="dialog_delete">Eliminar</string>
+
+    <string name="toast_match_saved">¡Partido guardado en el historial!</string>
+    <string name="toast_timer_done">¡Fin del tiempo reglamentario!</string>
+
+    <string name="tactics_format_5">5v5</string>
+    <string name="tactics_format_7">7v7</string>
+    <string name="tactics_format_11">11v11</string>
+    <string name="tactics_mode_move">Mover</string>
+    <string name="tactics_mode_draw">Dibujar</string>
+    <string name="tactics_undo">Deshacer</string>
+    <string name="tactics_clear">Limpiar</string>
+    <string name="tactics_reset">Restablecer</string>
+    <string name="tactics_tip_move">Arrastra cualquier jugador o el balón en el campo</string>
+    <string name="tactics_tip_draw">Dibuja flechas tácticas de pase y desmarque en el campo</string>
+
+    <string name="history_total_matches">Partidos</string>
+    <string name="history_total_goals">Goles</string>
+    <string name="history_avg_goals">Prom. / Part.</string>
+    <string name="history_empty_title">Sin Partidos Guardados</string>
+    <string name="history_empty_desc">Pulsa \"Guardar Partido\" en el Marcador para guardar resultados y eventos sin conexión.</string>
+    <string name="history_delete_title">¿Eliminar registro?</string>
+    <string name="history_delete_msg">¿Eliminar %1$s vs %2$s del historial local?</string>
+    <string name="history_events_count">%1$d eventos</string>
+
+    <string name="menu_about">Acerca de y Privacidad</string>
+    <string name="about_title">Acerca de PitchBoard</string>
+    <string name="about_message">PitchBoard v1.1.0\n\nMarcador de fútbol, clasificación y alineaciones de las 5 grandes ligas europeas, y pizarra táctica interactiva.\n\nGarantía de privacidad:\n• El acceso a internet se usa únicamente para consultar clasificaciones, calendarios y alineaciones públicas.\n• Tus partidos guardados se almacenan solo localmente en tu dispositivo.\n• No recopilamos, compartimos ni subimos datos personales.</string>
+
+    <string name="league_eng">Premier</string>
+    <string name="league_esp">LaLiga</string>
+    <string name="league_ger">Bundesliga</string>
+    <string name="league_ita">Serie A</string>
+    <string name="league_fra">Ligue 1</string>
+
+    <string name="tab_standings">Clasificación</string>
+    <string name="tab_rounds_lineups">Jornadas y Alineaciones</string>
+    <string name="btn_refresh">Actualizar</string>
+    <string name="round_label">Jornada %1$d (%2$s)</string>
+    <string name="round_catchup_label">Aplazado (%1$s)</string>
+
+    <string name="col_team">Equipo</string>
+    <string name="col_played">PJ</string>
+    <string name="col_wdl">G/E/P</string>
+    <string name="col_gd">DG</string>
+    <string name="col_pts">Pts</string>
+
+    <string name="tap_view_formation">Toca para ver formación y once inicial ›</string>
+    <string name="league_load_error">No se pudieron cargar los datos. Revisa tu conexión y pulsa Actualizar.</string>
+    <string name="league_no_matches">No hay partidos disponibles en esta jornada.</string>
+
+    <string name="lineup_screen_title">Formación y Alineaciones</string>
+    <string name="lineup_pitch_hint">Azul: Local (abajo) · Rojo: Visitante (arriba). Arrastra jugadores o dibuja tácticas.</string>
+    <string name="lineup_not_available">Las alineaciones oficiales aún no están disponibles (suelen publicarse ~1 hora antes del inicio).</string>
+    <string name="lineup_starters_label">Once inicial</string>
+    <string name="lineup_subs_label">Suplentes</string>
+    <string name="lineup_formation_unknown">Formación por confirmar</string>
+</resources>

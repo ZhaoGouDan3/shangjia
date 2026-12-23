@@ -30,6 +30,10 @@
     <string name="event_yellow">Yellow Card</string>
     <string name="event_red">Red Card</string>
     <string name="event_corner">Corner</string>
+    <string name="btn_event_goal">⚽ Goal</string>
+    <string name="btn_event_yellow">🟨 Card</string>
+    <string name="btn_event_red">🟥 Card</string>
+    <string name="btn_event_corner">🚩 Corner</string>
     <string name="events_timeline_title">Match Timeline</string>
     <string name="events_empty">No events yet. Log goals, cards, or corners above.</string>
 

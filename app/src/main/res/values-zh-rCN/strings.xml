@@ -30,6 +30,10 @@
     <string name="event_yellow">黄牌</string>
     <string name="event_red">红牌</string>
     <string name="event_corner">角球</string>
+    <string name="btn_event_goal">⚽ 进球</string>
+    <string name="btn_event_yellow">🟨 黄牌</string>
+    <string name="btn_event_red">🟥 红牌</string>
+    <string name="btn_event_corner">🚩 角球</string>
     <string name="events_timeline_title">比赛事件记录</string>
     <string name="events_empty">暂无事件，可点击上方按钮记录进球、红黄牌或角球。</string>
 

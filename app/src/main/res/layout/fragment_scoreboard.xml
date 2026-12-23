@@ -328,7 +328,7 @@
                         android:layout_height="42dp"
                         android:layout_weight="1"
                         android:paddingHorizontal="4dp"
-                        android:text="⚽ Goal"
+                        android:text="@string/btn_event_goal"
                         android:textSize="12sp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -339,7 +339,7 @@
                         android:layout_marginStart="6dp"
                         android:layout_weight="1"
                         android:paddingHorizontal="4dp"
-                        android:text="🟨 Card"
+                        android:text="@string/btn_event_yellow"
                         android:textSize="12sp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -350,7 +350,7 @@
                         android:layout_marginStart="6dp"
                         android:layout_weight="1"
                         android:paddingHorizontal="4dp"
-                        android:text="🟥 Card"
+                        android:text="@string/btn_event_red"
                         android:textSize="12sp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -361,7 +361,7 @@
                         android:layout_marginStart="6dp"
                         android:layout_weight="1"
                         android:paddingHorizontal="4dp"
-                        android:text="🚩 Corner"
+                        android:text="@string/btn_event_corner"
                         android:textSize="12sp" />
                 </LinearLayout>
 

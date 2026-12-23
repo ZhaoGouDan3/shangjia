@@ -513,17 +513,43 @@ public class FootballApiClient {
 
             // Depth fraction 0 (back line) .. 1 (front line)
             float frac = numRows == 1 ? 0.5f : (float) r / (numRows - 1);
-            // Home spans y = 0.83 (defense) -> 0.54 (striker); Away mirrors y = 0.17 -> 0.46
-            float y = isHome ? (0.83f - frac * 0.29f) : (0.17f + frac * 0.29f);
+            // Home spans y = 0.835 (defense) -> 0.555 (striker); Away spans y = 0.165 -> 0.435
+            // Leaves clean clearance above halfway line for away striker's name label
+            float y = isHome ? (0.835f - frac * 0.28f) : (0.165f + frac * 0.27f);
 
             for (int c = 0; c < count; c++) {
-                float x = count == 1 ? 0.50f : (0.15f + (0.70f * c / (count - 1)));
+                float x = computeRowX(c, count);
                 if (!isHome) x = 1.0f - x; // Away team faces downward so left/right mirror
                 out.add(makeToken(rowPlayers.get(c), isHome, false, x, y));
             }
         }
 
         return out;
+    }
+
+    /**
+     * Computes evenly distributed, tactically centered horizontal x coordinates [0..1]
+     * for a formation line of {@code count} players:
+     * - 1 player: centered [0.50]
+     * - 2 players: half-spaces [0.34, 0.66] instead of pushed to the touchlines
+     * - 3 players: balanced channels [0.23, 0.50, 0.77]
+     * - 4 players: full pitch width [0.15, 0.383, 0.617, 0.85]
+     * - 5+ players: full pitch width [0.12 .. 0.88]
+     */
+    public static float computeRowX(int index, int count) {
+        if (count <= 1) return 0.50f;
+        float margin;
+        if (count == 2) {
+            margin = 0.34f;
+        } else if (count == 3) {
+            margin = 0.23f;
+        } else if (count == 4) {
+            margin = 0.15f;
+        } else {
+            margin = 0.12f;
+        }
+        float span = 1.0f - 2.0f * margin;
+        return margin + (span * index / (count - 1));
     }
 
     private static FormationPresets.PlayerToken makeToken(

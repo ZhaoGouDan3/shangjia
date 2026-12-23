@@ -214,11 +214,15 @@ public class TacticsPitchView extends View {
             if (t.label != null && !t.label.isEmpty()) {
                 float tw = labelPaint.measureText(t.label);
                 float padH = 4f * density;
+                float halfW = tw / 2f + padH;
+                float minCx = 4f * density + halfW;
+                float maxCx = w - 4f * density - halfW;
+                float labelCx = (minCx <= maxCx) ? clamp(cx, minCx, maxCx) : w / 2f;
                 float labelTop = cy + tokenRadius + 2f * density;
                 float labelH = 12.5f * density;
-                RectF bg = new RectF(cx - tw / 2f - padH, labelTop, cx + tw / 2f + padH, labelTop + labelH);
+                RectF bg = new RectF(labelCx - halfW, labelTop, labelCx + halfW, labelTop + labelH);
                 canvas.drawRoundRect(bg, 4f * density, 4f * density, labelBgPaint);
-                canvas.drawText(t.label, cx, labelTop + labelH - 2.6f * density, labelPaint);
+                canvas.drawText(t.label, labelCx, labelTop + labelH - 2.6f * density, labelPaint);
             }
         }
 

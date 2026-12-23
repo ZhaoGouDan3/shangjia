@@ -90,6 +90,13 @@ public class PitchBoardUnitTest {
             assertTrue(t.nx >= 0f && t.nx <= 1f);
             assertTrue(t.ny >= 0.50f && t.ny <= 1f);
         }
+        // Verify 2-player line (double pivot) sits in half-spaces [0.34, 0.66], not touchlines
+        assertEquals(0.34f, FootballApiClient.computeRowX(0, 2), 0.001f);
+        assertEquals(0.66f, FootballApiClient.computeRowX(1, 2), 0.001f);
+        assertEquals(0.50f, FootballApiClient.computeRowX(0, 1), 0.001f);
+        assertEquals(0.23f, FootballApiClient.computeRowX(0, 3), 0.001f);
+        assertEquals(0.50f, FootballApiClient.computeRowX(1, 3), 0.001f);
+        assertEquals(0.77f, FootballApiClient.computeRowX(2, 3), 0.001f);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.pitchboard.football;
 
+import com.pitchboard.football.data.AppSettings;
 import com.pitchboard.football.data.FootballApiClient;
 import com.pitchboard.football.data.TeamNameLocalizer;
 import com.pitchboard.football.model.FormationPresets;
@@ -123,5 +124,15 @@ public class PitchBoardUnitTest {
         assertEquals("Bayern de Munique", TeamNameLocalizer.localize("Bayern Munich", new Locale("pt")));
         assertEquals("Inter de Milão", TeamNameLocalizer.localize("Inter Milan", new Locale("pt")));
         assertEquals("Arsenal", TeamNameLocalizer.localize("Arsenal", Locale.ENGLISH));
+    }
+
+    @Test
+    public void appSettingsNormalizesLanguageTags() {
+        assertEquals(AppSettings.LANG_SYSTEM, AppSettings.normalizeTag(""));
+        assertEquals(AppSettings.LANG_SYSTEM, AppSettings.normalizeTag(null));
+        assertEquals(AppSettings.LANG_ZH, AppSettings.normalizeTag("zh-Hans-CN"));
+        assertEquals(AppSettings.LANG_ES, AppSettings.normalizeTag("es-ES"));
+        assertEquals(AppSettings.LANG_PT, AppSettings.normalizeTag("pt-BR"));
+        assertEquals(AppSettings.LANG_EN, AppSettings.normalizeTag("en-US"));
     }
 }

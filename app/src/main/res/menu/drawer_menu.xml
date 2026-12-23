@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item android:title="@string/drawer_section_theme">
+        <menu>
+            <group
+                android:id="@+id/group_theme"
+                android:checkableBehavior="single">
+                <item
+                    android:id="@+id/drawer_theme_system"
+                    android:icon="@drawable/ic_theme"
+                    android:title="@string/theme_system" />
+                <item
+                    android:id="@+id/drawer_theme_light"
+                    android:icon="@drawable/ic_theme"
+                    android:title="@string/theme_light" />
+                <item
+                    android:id="@+id/drawer_theme_dark"
+                    android:icon="@drawable/ic_theme"
+                    android:title="@string/theme_dark" />
+            </group>
+        </menu>
+    </item>
+
+    <item android:title="@string/drawer_section_language">
+        <menu>
+            <group
+                android:id="@+id/group_language"
+                android:checkableBehavior="single">
+                <item
+                    android:id="@+id/drawer_lang_system"
+                    android:icon="@drawable/ic_language"
+                    android:title="@string/lang_system" />
+                <item
+                    android:id="@+id/drawer_lang_zh"
+                    android:icon="@drawable/ic_language"
+                    android:title="@string/lang_zh" />
+                <item
+                    android:id="@+id/drawer_lang_en"
+                    android:icon="@drawable/ic_language"
+                    android:title="@string/lang_en" />
+                <item
+                    android:id="@+id/drawer_lang_es"
+                    android:icon="@drawable/ic_language"
+                    android:title="@string/lang_es" />
+                <item
+                    android:id="@+id/drawer_lang_pt"
+                    android:icon="@drawable/ic_language"
+                    android:title="@string/lang_pt" />
+            </group>
+        </menu>
+    </item>
+
+    <item android:title="@string/drawer_section_other">
+        <menu>
+            <item
+                android:id="@+id/drawer_about"
+                android:icon="@drawable/ic_info"
+                android:title="@string/menu_about" />
+        </menu>
+    </item>
+
+</menu>

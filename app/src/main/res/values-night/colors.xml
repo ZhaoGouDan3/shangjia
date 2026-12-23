@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pitch_primary">#22B06B</color>
+    <color name="pitch_primary_dark">#0D2B1E</color>
+    <color name="pitch_primary_light">#173A2B</color>
+    <color name="pitch_accent">#F5B82E</color>
+
+    <color name="surface_bg">#0E1512</color>
+    <color name="card_bg">#16211C</color>
+    <color name="drawer_bg">#131D18</color>
+    <color name="divider_color">#273A31</color>
+
+    <color name="text_primary">#E8F3EC</color>
+    <color name="text_secondary">#9BB3A6</color>
+    <color name="text_on_dark">#FFFFFF</color>
+    <color name="text_on_dark_muted">#B8D9C7</color>
+    <color name="text_on_accent">#13221A</color>
+    <color name="accent_text_primary">#5BE09B</color>
+
+    <color name="row_even_bg">#16211C</color>
+    <color name="row_odd_bg">#1B2822</color>
+    <color name="rank_ucl_bg">#163A2B</color>
+    <color name="rank_ucl_text">#6EE7B7</color>
+    <color name="rank_releg_bg">#3E1A1D</color>
+    <color name="rank_releg_text">#FCA5A5</color>
+
+    <color name="home_team_default">#5B9BFF</color>
+    <color name="away_team_default">#FF6B6B</color>
+    <color name="card_yellow">#F6C026</color>
+    <color name="card_red">#EF5350</color>
+</resources>

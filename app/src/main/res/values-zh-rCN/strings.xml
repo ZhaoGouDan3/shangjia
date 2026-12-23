@@ -103,4 +103,17 @@
     <string name="lineup_starters_label">首发 11 人</string>
     <string name="lineup_subs_label">替补名单</string>
     <string name="lineup_formation_unknown">阵型待公布</string>
+
+    <string name="drawer_open_desc">打开侧边栏菜单</string>
+    <string name="drawer_section_theme">外观主题</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色模式</string>
+    <string name="theme_dark">深色模式</string>
+    <string name="drawer_section_language">语言设置</string>
+    <string name="lang_system">跟随系统</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="lang_en">English</string>
+    <string name="lang_es">Español</string>
+    <string name="lang_pt">Português</string>
+    <string name="drawer_section_other">更多</string>
 </resources>

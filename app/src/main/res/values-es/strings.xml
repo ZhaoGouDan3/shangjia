@@ -103,4 +103,17 @@
     <string name="lineup_starters_label">Once inicial</string>
     <string name="lineup_subs_label">Suplentes</string>
     <string name="lineup_formation_unknown">Formación por confirmar</string>
+
+    <string name="drawer_open_desc">Abrir menú</string>
+    <string name="drawer_section_theme">Apariencia</string>
+    <string name="theme_system">Seguir sistema</string>
+    <string name="theme_light">Modo claro</string>
+    <string name="theme_dark">Modo oscuro</string>
+    <string name="drawer_section_language">Idioma</string>
+    <string name="lang_system">Predeterminado del sistema</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="lang_en">English</string>
+    <string name="lang_es">Español</string>
+    <string name="lang_pt">Português</string>
+    <string name="drawer_section_other">Más</string>
 </resources>

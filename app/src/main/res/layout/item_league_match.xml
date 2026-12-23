@@ -38,7 +38,7 @@
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="2dp"
                 android:text="FT"
-                android:textColor="@color/pitch_primary_dark"
+                android:textColor="@color/accent_text_primary"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -78,7 +78,7 @@
                 android:layout_marginHorizontal="10dp"
                 android:fontFamily="monospace"
                 android:text="0 - 2"
-                android:textColor="@color/pitch_primary_dark"
+                android:textColor="@color/accent_text_primary"
                 android:textSize="17sp"
                 android:textStyle="bold" />
 

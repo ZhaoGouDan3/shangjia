@@ -48,10 +48,15 @@ public class LeaguesFragment extends Fragment {
     private StandingsAdapter standingsAdapter;
     private LeagueMatchesAdapter matchesAdapter;
 
+    private static final String STATE_LEAGUE = "state_league";
+    private static final String STATE_SHOWING_STANDINGS = "state_showing_standings";
+    private static final String STATE_ROUND_INDEX = "state_round_index";
+
     private String currentLeagueCode = "eng.1";
     private boolean showingStandings = true;
     private List<LeagueRound> currentRounds = new ArrayList<>();
     private int currentRoundIndex = 0;
+    private int restoredRoundIndex = -1;
     private boolean ignoreSpinnerEvent = false;
     private int requestSeq = 0;
 
@@ -92,7 +97,20 @@ public class LeaguesFragment extends Fragment {
         });
         rvRoundMatches.setAdapter(matchesAdapter);
 
+        if (savedInstanceState != null) {
+            currentLeagueCode = savedInstanceState.getString(STATE_LEAGUE, "eng.1");
+            showingStandings = savedInstanceState.getBoolean(STATE_SHOWING_STANDINGS, true);
+            restoredRoundIndex = savedInstanceState.getInt(STATE_ROUND_INDEX, -1);
+        }
+
         ChipGroup chipGroup = view.findViewById(R.id.chipGroupLeagues);
+        int checkedChipId = R.id.chipEng;
+        if ("esp.1".equals(currentLeagueCode)) checkedChipId = R.id.chipEsp;
+        else if ("ger.1".equals(currentLeagueCode)) checkedChipId = R.id.chipGer;
+        else if ("ita.1".equals(currentLeagueCode)) checkedChipId = R.id.chipIta;
+        else if ("fra.1".equals(currentLeagueCode)) checkedChipId = R.id.chipFra;
+        chipGroup.check(checkedChipId);
+
         chipGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.isEmpty()) return;
             int id = checkedIds.get(0);
@@ -104,16 +122,21 @@ public class LeaguesFragment extends Fragment {
             if (!nextCode.equals(currentLeagueCode)) {
                 currentLeagueCode = nextCode;
                 currentRounds.clear();
+                restoredRoundIndex = -1;
                 loadCurrentTabData(false);
             }
         });
 
         MaterialButtonToggleGroup toggleTab = view.findViewById(R.id.toggleLeagueTab);
+        toggleTab.check(showingStandings ? R.id.btnTabStandings : R.id.btnTabRounds);
         toggleTab.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (!isChecked) return;
-            showingStandings = (checkedId == R.id.btnTabStandings);
-            updateSubTabVisibility();
-            loadCurrentTabData(false);
+            boolean nextStandings = (checkedId == R.id.btnTabStandings);
+            if (nextStandings != showingStandings) {
+                showingStandings = nextStandings;
+                updateSubTabVisibility();
+                loadCurrentTabData(false);
+            }
         });
 
         view.findViewById(R.id.btnRefreshLeague).setOnClickListener(v -> {
@@ -208,7 +231,12 @@ public class LeaguesFragment extends Fragment {
                 mainHandler.post(() -> {
                     if (!isAdded() || seq != requestSeq || !league.equals(currentLeagueCode) || showingStandings) return;
                     currentRounds = rounds;
-                    currentRoundIndex = defaultIdx;
+                    if (restoredRoundIndex >= 0 && restoredRoundIndex < rounds.size()) {
+                        currentRoundIndex = restoredRoundIndex;
+                    } else {
+                        currentRoundIndex = defaultIdx;
+                    }
+                    restoredRoundIndex = -1;
                     bindRoundSpinner();
                     if (rounds.isEmpty()) {
                         showLoading(false);
@@ -316,6 +344,14 @@ public class LeaguesFragment extends Fragment {
         tvStatus.setVisibility(View.VISIBLE);
         rvStandings.setVisibility(View.GONE);
         rvRoundMatches.setVisibility(View.GONE);
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(STATE_LEAGUE, currentLeagueCode);
+        outState.putBoolean(STATE_SHOWING_STANDINGS, showingStandings);
+        outState.putInt(STATE_ROUND_INDEX, currentRounds.isEmpty() ? restoredRoundIndex : currentRoundIndex);
     }
 
     @Override

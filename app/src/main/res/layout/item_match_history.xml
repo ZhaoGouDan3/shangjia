@@ -79,7 +79,7 @@
                 android:paddingHorizontal="12dp"
                 android:paddingVertical="4dp"
                 android:text="2 - 1"
-                android:textColor="@color/pitch_primary_dark"
+                android:textColor="@color/accent_text_primary"
                 android:textSize="18sp"
                 android:textStyle="bold" />
 

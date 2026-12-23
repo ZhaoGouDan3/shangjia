@@ -1,5 +1,8 @@
 package com.pitchboard.football.data;
 
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.os.LocaleListCompat;
+
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -164,8 +167,20 @@ public final class TeamNameLocalizer {
         }
     }
 
+    public static Locale getActiveLocale() {
+        try {
+            LocaleListCompat appLocales = AppCompatDelegate.getApplicationLocales();
+            if (appLocales != null && !appLocales.isEmpty()) {
+                Locale first = appLocales.get(0);
+                if (first != null) return first;
+            }
+        } catch (Throwable ignored) {
+        }
+        return Locale.getDefault();
+    }
+
     public static String localize(String englishName) {
-        return localize(englishName, Locale.getDefault());
+        return localize(englishName, getActiveLocale());
     }
 
     public static String localize(String englishName, Locale locale) {

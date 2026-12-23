@@ -73,7 +73,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="37"
-        android:textColor="@color/pitch_primary_dark"
+        android:textColor="@color/accent_text_primary"
         android:textSize="13sp"
         android:textStyle="bold" />
 

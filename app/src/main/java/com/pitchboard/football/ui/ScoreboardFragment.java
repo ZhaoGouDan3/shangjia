@@ -51,12 +51,30 @@ public class ScoreboardFragment extends Fragment {
     private TextView tvEventsEmpty;
     private MaterialButton btnStartPause;
 
+    private static final String STATE_HOME_TEAM = "sb_home_team";
+    private static final String STATE_AWAY_TEAM = "sb_away_team";
+    private static final String STATE_HOME_CUSTOM = "sb_home_custom";
+    private static final String STATE_AWAY_CUSTOM = "sb_away_custom";
+    private static final String STATE_HOME_SCORE = "sb_home_score";
+    private static final String STATE_AWAY_SCORE = "sb_away_score";
+    private static final String STATE_ELAPSED = "sb_elapsed";
+    private static final String STATE_HALF_MIN = "sb_half_min";
+    private static final String STATE_PERIOD = "sb_period";
+    private static final String STATE_STOPPAGE = "sb_stoppage";
+    private static final String STATE_RUNNING = "sb_running";
+    private static final String STATE_ALERTED = "sb_alerted";
+
+    // In-process session cache so live timeline events survive seamless theme/language switches
+    private static final List<MatchEvent> SESSION_EVENTS = new ArrayList<>();
+
     private final List<MatchEvent> matchEvents = new ArrayList<>();
     private MatchEventAdapter eventAdapter;
     private MatchDatabaseHelper dbHelper;
 
     private String homeTeam;
     private String awayTeam;
+    private boolean homeCustomNamed = false;
+    private boolean awayCustomNamed = false;
     private int homeScore = 0;
     private int awayScore = 0;
     private int elapsedSeconds = 0;
@@ -99,6 +117,28 @@ public class ScoreboardFragment extends Fragment {
 
         homeTeam = getString(R.string.default_home_team);
         awayTeam = getString(R.string.default_away_team);
+        matchEvents.clear();
+        if (savedInstanceState != null) {
+            homeCustomNamed = savedInstanceState.getBoolean(STATE_HOME_CUSTOM, false);
+            awayCustomNamed = savedInstanceState.getBoolean(STATE_AWAY_CUSTOM, false);
+            if (homeCustomNamed) {
+                homeTeam = savedInstanceState.getString(STATE_HOME_TEAM, homeTeam);
+            }
+            if (awayCustomNamed) {
+                awayTeam = savedInstanceState.getString(STATE_AWAY_TEAM, awayTeam);
+            }
+            homeScore = savedInstanceState.getInt(STATE_HOME_SCORE, 0);
+            awayScore = savedInstanceState.getInt(STATE_AWAY_SCORE, 0);
+            elapsedSeconds = savedInstanceState.getInt(STATE_ELAPSED, 0);
+            halfDurationMinutes = savedInstanceState.getInt(STATE_HALF_MIN, 45);
+            periodIndex = savedInstanceState.getInt(STATE_PERIOD, 0);
+            stoppageMinutes = savedInstanceState.getInt(STATE_STOPPAGE, 0);
+            timerRunning = savedInstanceState.getBoolean(STATE_RUNNING, false);
+            halfAlerted = savedInstanceState.getBoolean(STATE_ALERTED, false);
+            matchEvents.addAll(SESSION_EVENTS);
+        } else {
+            SESSION_EVENTS.clear();
+        }
 
         tvPeriodBadge = view.findViewById(R.id.tvPeriodBadge);
         tvStoppageBadge = view.findViewById(R.id.tvStoppageBadge);
@@ -115,6 +155,8 @@ public class ScoreboardFragment extends Fragment {
         rvEvents.setLayoutManager(new LinearLayoutManager(requireContext()));
         eventAdapter = new MatchEventAdapter(matchEvents, pos -> {
             matchEvents.remove(pos);
+            SESSION_EVENTS.clear();
+            SESSION_EVENTS.addAll(matchEvents);
             eventAdapter.notifyItemRemoved(pos);
             updateEmptyEventsUi();
         });
@@ -161,6 +203,11 @@ public class ScoreboardFragment extends Fragment {
         updatePeriodUi();
         updateTimerUi();
         updateEmptyEventsUi();
+        btnStartPause.setText(timerRunning ? R.string.btn_pause : R.string.btn_start);
+        if (timerRunning) {
+            handler.removeCallbacks(timerTick);
+            handler.postDelayed(timerTick, 1000L);
+        }
     }
 
     private int getPeriodTargetSeconds() {
@@ -233,8 +280,13 @@ public class ScoreboardFragment extends Fragment {
                 .setPositiveButton(R.string.dialog_confirm, (d, w) -> {
                     String name = input.getText().toString().trim();
                     if (!name.isEmpty()) {
-                        if (isHome) homeTeam = name;
-                        else awayTeam = name;
+                        if (isHome) {
+                            homeTeam = name;
+                            homeCustomNamed = true;
+                        } else {
+                            awayTeam = name;
+                            awayCustomNamed = true;
+                        }
                         updateScoreUi();
                     }
                 })
@@ -278,6 +330,8 @@ public class ScoreboardFragment extends Fragment {
                     String note = etPlayer.getText().toString().trim();
                     MatchEvent ev = new MatchEvent(currentMinute, type, side, team, note);
                     matchEvents.add(0, ev);
+                    SESSION_EVENTS.clear();
+                    SESSION_EVENTS.addAll(matchEvents);
                     eventAdapter.notifyItemInserted(0);
                     if (MatchEvent.TYPE_GOAL.equals(type)) {
                         if (isHome) homeScore++;
@@ -320,6 +374,7 @@ public class ScoreboardFragment extends Fragment {
                     homeScore = 0;
                     awayScore = 0;
                     matchEvents.clear();
+                    SESSION_EVENTS.clear();
                     eventAdapter.notifyDataSetChanged();
                     updateScoreUi();
                     updatePeriodUi();
@@ -406,6 +461,25 @@ public class ScoreboardFragment extends Fragment {
             handler.postDelayed(tg::release, 500L);
         } catch (RuntimeException ignored) {
         }
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(STATE_HOME_TEAM, homeTeam);
+        outState.putString(STATE_AWAY_TEAM, awayTeam);
+        outState.putBoolean(STATE_HOME_CUSTOM, homeCustomNamed);
+        outState.putBoolean(STATE_AWAY_CUSTOM, awayCustomNamed);
+        outState.putInt(STATE_HOME_SCORE, homeScore);
+        outState.putInt(STATE_AWAY_SCORE, awayScore);
+        outState.putInt(STATE_ELAPSED, elapsedSeconds);
+        outState.putInt(STATE_HALF_MIN, halfDurationMinutes);
+        outState.putInt(STATE_PERIOD, periodIndex);
+        outState.putInt(STATE_STOPPAGE, stoppageMinutes);
+        outState.putBoolean(STATE_RUNNING, timerRunning);
+        outState.putBoolean(STATE_ALERTED, halfAlerted);
+        SESSION_EVENTS.clear();
+        SESSION_EVENTS.addAll(matchEvents);
     }
 
     @Override

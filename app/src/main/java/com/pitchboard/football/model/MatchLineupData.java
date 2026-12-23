@@ -30,14 +30,16 @@ public class MatchLineupData {
 
     public static class TeamLineup {
         public final String teamName;
+        public final String logoUrl;
         public final boolean isHome;
         public final String formation;
         public final List<PlayerEntry> starters;
         public final List<PlayerEntry> substitutes;
 
-        public TeamLineup(String teamName, boolean isHome, String formation,
+        public TeamLineup(String teamName, String logoUrl, boolean isHome, String formation,
                           List<PlayerEntry> starters, List<PlayerEntry> substitutes) {
             this.teamName = teamName == null ? "" : teamName;
+            this.logoUrl = logoUrl == null ? "" : logoUrl;
             this.isHome = isHome;
             this.formation = formation == null ? "" : formation;
             this.starters = starters == null ? new ArrayList<>() : starters;

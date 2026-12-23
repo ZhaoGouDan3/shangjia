@@ -1,6 +1,7 @@
 package com.pitchboard.football;
 
 import com.pitchboard.football.data.FootballApiClient;
+import com.pitchboard.football.data.TeamNameLocalizer;
 import com.pitchboard.football.model.FormationPresets;
 import com.pitchboard.football.model.LeagueRound;
 import com.pitchboard.football.model.MatchEvent;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -79,7 +81,7 @@ public class PitchBoardUnitTest {
         homeStarters.add(new MatchLineupData.PlayerEntry("9", "D. Welbeck", "F", 9, true));
 
         MatchLineupData lineup = new MatchLineupData(
-                new MatchLineupData.TeamLineup("Chelsea", true, "4-2-3-1", homeStarters, Collections.emptyList()),
+                new MatchLineupData.TeamLineup("Chelsea", "", true, "4-2-3-1", homeStarters, Collections.emptyList()),
                 null
         );
         List<FormationPresets.PlayerToken> tokens = FootballApiClient.buildLineupTokens(lineup);
@@ -104,5 +106,15 @@ public class PitchBoardUnitTest {
         assertEquals("10/23 - 10/26", rounds.get(1).dateRangeLabel);
         assertEquals(4, rounds.get(2).dateKeys.size());
         assertEquals("10/30 - 11/02", rounds.get(2).dateRangeLabel);
+    }
+
+    @Test
+    public void teamNameLocalizerTranslatesAcrossLanguages() {
+        assertEquals("阿森纳", TeamNameLocalizer.localize("Arsenal", Locale.SIMPLIFIED_CHINESE));
+        assertEquals("拜仁慕尼黑", TeamNameLocalizer.localize("Bayern Munich", Locale.SIMPLIFIED_CHINESE));
+        assertEquals("Bayern de Múnich", TeamNameLocalizer.localize("Bayern Munich", new Locale("es")));
+        assertEquals("Bayern de Munique", TeamNameLocalizer.localize("Bayern Munich", new Locale("pt")));
+        assertEquals("Inter de Milão", TeamNameLocalizer.localize("Inter Milan", new Locale("pt")));
+        assertEquals("Arsenal", TeamNameLocalizer.localize("Arsenal", Locale.ENGLISH));
     }
 }

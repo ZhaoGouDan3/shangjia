@@ -4,12 +4,15 @@ import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.pitchboard.football.R;
+import com.pitchboard.football.data.TeamLogoLoader;
+import com.pitchboard.football.data.TeamNameLocalizer;
 import com.pitchboard.football.model.StandingRow;
 
 import java.util.ArrayList;
@@ -37,7 +40,8 @@ public class StandingsAdapter extends RecyclerView.Adapter<StandingsAdapter.View
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         StandingRow row = rows.get(position);
         holder.tvRank.setText(String.valueOf(row.rank));
-        holder.tvTeam.setText(row.teamShort);
+        holder.tvTeam.setText(TeamNameLocalizer.localize(row.teamShort));
+        TeamLogoLoader.load(holder.ivLogo, row.logoUrl);
         holder.tvPlayed.setText(String.valueOf(row.played));
         holder.tvWdl.setText(row.wins + "/" + row.draws + "/" + row.losses);
         holder.tvGd.setText(row.goalDiff);
@@ -68,6 +72,7 @@ public class StandingsAdapter extends RecyclerView.Adapter<StandingsAdapter.View
 
     static class ViewHolder extends RecyclerView.ViewHolder {
         final TextView tvRank;
+        final ImageView ivLogo;
         final TextView tvTeam;
         final TextView tvPlayed;
         final TextView tvWdl;
@@ -77,6 +82,7 @@ public class StandingsAdapter extends RecyclerView.Adapter<StandingsAdapter.View
         ViewHolder(@NonNull View itemView) {
             super(itemView);
             tvRank = itemView.findViewById(R.id.tvRank);
+            ivLogo = itemView.findViewById(R.id.ivTeamLogo);
             tvTeam = itemView.findViewById(R.id.tvTeamName);
             tvPlayed = itemView.findViewById(R.id.tvPlayed);
             tvWdl = itemView.findViewById(R.id.tvWdl);

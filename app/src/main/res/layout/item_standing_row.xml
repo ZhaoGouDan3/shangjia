@@ -6,17 +6,26 @@
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingHorizontal="10dp"
-    android:paddingVertical="10dp">
+    android:paddingVertical="9dp">
 
     <TextView
         android:id="@+id/tvRank"
-        android:layout_width="28dp"
+        android:layout_width="26dp"
         android:layout_height="24dp"
         android:gravity="center"
         android:text="1"
         android:textColor="@color/text_primary"
         android:textSize="12sp"
         android:textStyle="bold" />
+
+    <ImageView
+        android:id="@+id/ivTeamLogo"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:layout_marginStart="6dp"
+        android:contentDescription="@null"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_team_shield" />
 
     <TextView
         android:id="@+id/tvTeamName"
@@ -33,7 +42,7 @@
 
     <TextView
         android:id="@+id/tvPlayed"
-        android:layout_width="28dp"
+        android:layout_width="26dp"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="16"
@@ -42,7 +51,7 @@
 
     <TextView
         android:id="@+id/tvWdl"
-        android:layout_width="68dp"
+        android:layout_width="64dp"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="11/4/1"
@@ -60,7 +69,7 @@
 
     <TextView
         android:id="@+id/tvPoints"
-        android:layout_width="34dp"
+        android:layout_width="32dp"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="37"

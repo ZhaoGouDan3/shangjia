@@ -85,6 +85,8 @@ public class LeaguesFragment extends Fragment {
             intent.putExtra(MatchLineupActivity.EXTRA_EVENT_ID, match.eventId);
             intent.putExtra(MatchLineupActivity.EXTRA_HOME_TEAM, match.homeTeam);
             intent.putExtra(MatchLineupActivity.EXTRA_AWAY_TEAM, match.awayTeam);
+            intent.putExtra(MatchLineupActivity.EXTRA_HOME_LOGO, match.homeLogoUrl);
+            intent.putExtra(MatchLineupActivity.EXTRA_AWAY_LOGO, match.awayLogoUrl);
             intent.putExtra(MatchLineupActivity.EXTRA_SCORE, match.homeScore + " - " + match.awayScore);
             startActivity(intent);
         });

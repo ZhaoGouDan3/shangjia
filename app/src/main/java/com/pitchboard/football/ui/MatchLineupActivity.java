@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
@@ -16,6 +17,8 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.pitchboard.football.R;
 import com.pitchboard.football.data.FootballApiClient;
+import com.pitchboard.football.data.TeamLogoLoader;
+import com.pitchboard.football.data.TeamNameLocalizer;
 import com.pitchboard.football.model.FormationPresets;
 import com.pitchboard.football.model.MatchLineupData;
 
@@ -29,6 +32,8 @@ public class MatchLineupActivity extends AppCompatActivity {
     public static final String EXTRA_EVENT_ID = "event_id";
     public static final String EXTRA_HOME_TEAM = "home_team";
     public static final String EXTRA_AWAY_TEAM = "away_team";
+    public static final String EXTRA_HOME_LOGO = "home_logo";
+    public static final String EXTRA_AWAY_LOGO = "away_logo";
     public static final String EXTRA_SCORE = "score";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -37,6 +42,8 @@ public class MatchLineupActivity extends AppCompatActivity {
     private ProgressBar progressBar;
     private TextView tvMessage;
     private View layoutContent;
+    private ImageView ivHomeLogo;
+    private ImageView ivAwayLogo;
     private TextView tvHomeFormationBadge;
     private TextView tvAwayFormationBadge;
     private TacticsPitchView pitchView;
@@ -63,17 +70,27 @@ public class MatchLineupActivity extends AppCompatActivity {
 
         String leagueCode = getIntent().getStringExtra(EXTRA_LEAGUE_CODE);
         String eventId = getIntent().getStringExtra(EXTRA_EVENT_ID);
-        String homeTeam = getIntent().getStringExtra(EXTRA_HOME_TEAM);
-        String awayTeam = getIntent().getStringExtra(EXTRA_AWAY_TEAM);
+        String homeTeamRaw = getIntent().getStringExtra(EXTRA_HOME_TEAM);
+        String awayTeamRaw = getIntent().getStringExtra(EXTRA_AWAY_TEAM);
+        String homeLogoUrl = getIntent().getStringExtra(EXTRA_HOME_LOGO);
+        String awayLogoUrl = getIntent().getStringExtra(EXTRA_AWAY_LOGO);
         String score = getIntent().getStringExtra(EXTRA_SCORE);
 
+        String homeLoc = TeamNameLocalizer.localize(homeTeamRaw);
+        String awayLoc = TeamNameLocalizer.localize(awayTeamRaw);
+
+        ivHomeLogo = findViewById(R.id.ivLineupHomeLogo);
+        ivAwayLogo = findViewById(R.id.ivLineupAwayLogo);
+        TeamLogoLoader.load(ivHomeLogo, homeLogoUrl);
+        TeamLogoLoader.load(ivAwayLogo, awayLogoUrl);
+
         TextView tvTitle = findViewById(R.id.tvLineupMatchTitle);
-        tvTitle.setText(homeTeam + "  " + score + "  " + awayTeam);
+        tvTitle.setText(homeLoc + "  " + score + "  " + awayLoc);
 
         tvHomeFormationBadge = findViewById(R.id.tvHomeFormationBadge);
         tvAwayFormationBadge = findViewById(R.id.tvAwayFormationBadge);
-        tvHomeFormationBadge.setText(homeTeam + " · " + getString(R.string.lineup_formation_unknown));
-        tvAwayFormationBadge.setText(awayTeam + " · " + getString(R.string.lineup_formation_unknown));
+        tvHomeFormationBadge.setText(homeLoc + " · " + getString(R.string.lineup_formation_unknown));
+        tvAwayFormationBadge.setText(awayLoc + " · " + getString(R.string.lineup_formation_unknown));
 
         progressBar = findViewById(R.id.progressLineup);
         tvMessage = findViewById(R.id.tvLineupMessage);
@@ -127,15 +144,19 @@ public class MatchLineupActivity extends AppCompatActivity {
     private void renderLineup(MatchLineupData data) {
         String unknown = getString(R.string.lineup_formation_unknown);
         if (data.home != null) {
+            String name = TeamNameLocalizer.localize(data.home.teamName);
             String f = data.home.formation.isEmpty() ? unknown : data.home.formation;
-            tvHomeFormationBadge.setText(data.home.teamName + " · " + f);
-            tvHomeRosterHeader.setText(data.home.teamName + " (" + f + ")");
+            if (!data.home.logoUrl.isEmpty()) TeamLogoLoader.load(ivHomeLogo, data.home.logoUrl);
+            tvHomeFormationBadge.setText(name + " · " + f);
+            tvHomeRosterHeader.setText(name + " (" + f + ")");
             tvHomeRosterList.setText(formatRosterText(data.home));
         }
         if (data.away != null) {
+            String name = TeamNameLocalizer.localize(data.away.teamName);
             String f = data.away.formation.isEmpty() ? unknown : data.away.formation;
-            tvAwayFormationBadge.setText(data.away.teamName + " · " + f);
-            tvAwayRosterHeader.setText(data.away.teamName + " (" + f + ")");
+            if (!data.away.logoUrl.isEmpty()) TeamLogoLoader.load(ivAwayLogo, data.away.logoUrl);
+            tvAwayFormationBadge.setText(name + " · " + f);
+            tvAwayRosterHeader.setText(name + " (" + f + ")");
             tvAwayRosterList.setText(formatRosterText(data.away));
         }
 

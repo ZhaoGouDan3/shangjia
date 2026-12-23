@@ -152,6 +152,7 @@ public class FootballApiClient {
             JSONObject team = entry.optJSONObject("team");
             String displayName = team != null ? team.optString("displayName", "-") : "-";
             String shortName = team != null ? team.optString("shortDisplayName", displayName) : displayName;
+            String logoUrl = extractLogoUrl(team);
 
             int rank = i + 1;
             int played = 0, wins = 0, draws = 0, losses = 0, points = 0;
@@ -189,7 +190,7 @@ public class FootballApiClient {
                     }
                 }
             }
-            rows.add(new StandingRow(rank, displayName, shortName, played, wins, draws, losses, gd, points));
+            rows.add(new StandingRow(rank, displayName, shortName, logoUrl, played, wins, draws, losses, gd, points));
         }
 
         Collections.sort(rows, Comparator.comparingInt(a -> a.rank));
@@ -346,6 +347,7 @@ public class FootballApiClient {
             JSONObject comp = comps.getJSONObject(0);
 
             String homeTeam = "Home", awayTeam = "Away";
+            String homeLogo = "", awayLogo = "";
             String homeScore = "-", awayScore = "-";
             JSONArray competitors = comp.optJSONArray("competitors");
             if (competitors != null) {
@@ -354,12 +356,15 @@ public class FootballApiClient {
                     String ha = c.optString("homeAway", "");
                     JSONObject t = c.optJSONObject("team");
                     String tName = t != null ? t.optString("shortDisplayName", t.optString("displayName", "")) : "";
+                    String tLogo = extractLogoUrl(t);
                     String score = c.optString("score", "0");
                     if ("home".equals(ha)) {
                         homeTeam = tName;
+                        homeLogo = tLogo;
                         homeScore = score;
                     } else if ("away".equals(ha)) {
                         awayTeam = tName;
+                        awayLogo = tLogo;
                         awayScore = score;
                     }
                 }
@@ -379,6 +384,8 @@ public class FootballApiClient {
                     leagueCode,
                     homeTeam,
                     awayTeam,
+                    homeLogo,
+                    awayLogo,
                     homeScore,
                     awayScore,
                     state,
@@ -401,6 +408,7 @@ public class FootballApiClient {
                 boolean isHome = "home".equalsIgnoreCase(r.optString("homeAway", ""));
                 JSONObject teamObj = r.optJSONObject("team");
                 String teamName = teamObj != null ? teamObj.optString("displayName", "") : "";
+                String teamLogo = extractLogoUrl(teamObj);
                 String formation = r.optString("formation", "");
 
                 List<MatchLineupData.PlayerEntry> starters = new ArrayList<>();
@@ -428,7 +436,7 @@ public class FootballApiClient {
                     }
                 }
                 MatchLineupData.TeamLineup tl = new MatchLineupData.TeamLineup(
-                        teamName, isHome, formation, starters, subs
+                        teamName, teamLogo, isHome, formation, starters, subs
                 );
                 if (isHome) home = tl;
                 else away = tl;
@@ -606,6 +614,20 @@ public class FootballApiClient {
         } catch (ParseException ignored) {
         }
         return isoDate.substring(5, 16).replace("T", " ");
+    }
+
+    private static String extractLogoUrl(JSONObject teamObj) {
+        if (teamObj == null) return "";
+        String direct = teamObj.optString("logo", "");
+        if (!direct.isEmpty()) return direct;
+        JSONArray logos = teamObj.optJSONArray("logos");
+        if (logos != null && logos.length() > 0) {
+            JSONObject first = logos.optJSONObject(0);
+            if (first != null) {
+                return first.optString("href", "");
+            }
+        }
+        return "";
     }
 
     private static String httpGet(String urlStr) throws IOException {

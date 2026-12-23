@@ -3,12 +3,15 @@ package com.pitchboard.football.ui;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.pitchboard.football.R;
+import com.pitchboard.football.data.TeamLogoLoader;
+import com.pitchboard.football.data.TeamNameLocalizer;
 import com.pitchboard.football.model.LeagueMatch;
 
 import java.util.ArrayList;
@@ -46,8 +49,10 @@ public class LeagueMatchesAdapter extends RecyclerView.Adapter<LeagueMatchesAdap
         LeagueMatch m = matches.get(position);
         holder.tvDate.setText(m.dateDisplay);
         holder.tvStatus.setText(m.statusDetail.isEmpty() ? m.statusState : m.statusDetail);
-        holder.tvHome.setText(m.homeTeam);
-        holder.tvAway.setText(m.awayTeam);
+        holder.tvHome.setText(TeamNameLocalizer.localize(m.homeTeam));
+        holder.tvAway.setText(TeamNameLocalizer.localize(m.awayTeam));
+        TeamLogoLoader.load(holder.ivHomeLogo, m.homeLogoUrl);
+        TeamLogoLoader.load(holder.ivAwayLogo, m.awayLogoUrl);
         holder.tvScore.setText(m.homeScore + " - " + m.awayScore);
 
         holder.itemView.setOnClickListener(v -> {
@@ -64,7 +69,9 @@ public class LeagueMatchesAdapter extends RecyclerView.Adapter<LeagueMatchesAdap
         final TextView tvDate;
         final TextView tvStatus;
         final TextView tvHome;
+        final ImageView ivHomeLogo;
         final TextView tvScore;
+        final ImageView ivAwayLogo;
         final TextView tvAway;
 
         ViewHolder(@NonNull View itemView) {
@@ -72,7 +79,9 @@ public class LeagueMatchesAdapter extends RecyclerView.Adapter<LeagueMatchesAdap
             tvDate = itemView.findViewById(R.id.tvMatchDate);
             tvStatus = itemView.findViewById(R.id.tvMatchStatus);
             tvHome = itemView.findViewById(R.id.tvMatchHome);
+            ivHomeLogo = itemView.findViewById(R.id.ivMatchHomeLogo);
             tvScore = itemView.findViewById(R.id.tvMatchScore);
+            ivAwayLogo = itemView.findViewById(R.id.ivMatchAwayLogo);
             tvAway = itemView.findViewById(R.id.tvMatchAway);
         }
     }

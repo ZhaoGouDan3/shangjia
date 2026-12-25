@@ -97,10 +97,11 @@ public class LeaguesFragment extends Fragment {
         });
         rvRoundMatches.setAdapter(matchesAdapter);
 
-        if (savedInstanceState != null) {
-            currentLeagueCode = savedInstanceState.getString(STATE_LEAGUE, "eng.1");
-            showingStandings = savedInstanceState.getBoolean(STATE_SHOWING_STANDINGS, true);
-            restoredRoundIndex = savedInstanceState.getInt(STATE_ROUND_INDEX, -1);
+        Bundle state = savedInstanceState != null ? savedInstanceState : getArguments();
+        if (state != null) {
+            currentLeagueCode = state.getString(STATE_LEAGUE, "eng.1");
+            showingStandings = state.getBoolean(STATE_SHOWING_STANDINGS, true);
+            restoredRoundIndex = state.getInt(STATE_ROUND_INDEX, -1);
         }
 
         ChipGroup chipGroup = view.findViewById(R.id.chipGroupLeagues);
@@ -191,6 +192,16 @@ public class LeaguesFragment extends Fragment {
     private void loadStandings(boolean forceRefresh) {
         final String league = currentLeagueCode;
         final int seq = ++requestSeq;
+        if (!forceRefresh) {
+            List<StandingRow> cached = FootballApiClient.getCachedStandings(league);
+            if (cached != null && !cached.isEmpty()) {
+                showLoading(false);
+                standingsAdapter.setRows(cached);
+                tvStatus.setVisibility(View.GONE);
+                rvStandings.setVisibility(View.VISIBLE);
+                return;
+            }
+        }
         showLoading(true);
         executor.execute(() -> {
             try {
@@ -221,6 +232,22 @@ public class LeaguesFragment extends Fragment {
         if (!forceRefresh && !currentRounds.isEmpty()) {
             loadMatchesForCurrentRound(false);
             return;
+        }
+        if (!forceRefresh) {
+            List<LeagueRound> cachedRounds = FootballApiClient.getCachedSeasonRounds(league);
+            if (cachedRounds != null && !cachedRounds.isEmpty()) {
+                currentRounds.clear();
+                currentRounds.addAll(cachedRounds);
+                if (restoredRoundIndex >= 0 && restoredRoundIndex < currentRounds.size()) {
+                    currentRoundIndex = restoredRoundIndex;
+                } else {
+                    currentRoundIndex = FootballApiClient.findBestDefaultRoundIndex(cachedRounds);
+                }
+                restoredRoundIndex = -1;
+                bindRoundSpinner();
+                loadMatchesForCurrentRound(false);
+                return;
+            }
         }
         final int seq = ++requestSeq;
         showLoading(true);
@@ -307,6 +334,20 @@ public class LeaguesFragment extends Fragment {
         final String league = currentLeagueCode;
         final LeagueRound round = currentRounds.get(currentRoundIndex);
         final int seq = ++requestSeq;
+        if (!forceRefresh) {
+            List<LeagueMatch> cached = FootballApiClient.getCachedRoundMatches(league, round);
+            if (cached != null) {
+                showLoading(false);
+                matchesAdapter.setMatches(cached);
+                if (cached.isEmpty()) {
+                    showError(getString(R.string.league_no_matches));
+                } else {
+                    tvStatus.setVisibility(View.GONE);
+                    rvRoundMatches.setVisibility(View.VISIBLE);
+                }
+                return;
+            }
+        }
         showLoading(true);
         executor.execute(() -> {
             try {

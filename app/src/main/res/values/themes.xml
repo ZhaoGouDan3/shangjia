@@ -11,6 +11,7 @@
         <item name="colorSurfaceVariant">@color/surface_bg</item>
         <item name="colorOnSurfaceVariant">@color/text_secondary</item>
         <item name="android:colorBackground">@color/surface_bg</item>
+        <item name="android:windowBackground">@color/surface_bg</item>
         <item name="android:statusBarColor">@color/pitch_primary_dark</item>
         <item name="android:navigationBarColor">@color/card_bg</item>
         <item name="android:listDivider">@drawable/divider_drawer</item>

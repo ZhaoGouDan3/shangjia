@@ -70,6 +70,22 @@ public class FootballApiClient {
         }
     }
 
+    public static List<StandingRow> getCachedStandings(String leagueCode) {
+        List<StandingRow> cached = standingsCache.get(leagueCode);
+        return cached != null ? new ArrayList<>(cached) : null;
+    }
+
+    public static List<LeagueRound> getCachedSeasonRounds(String leagueCode) {
+        List<LeagueRound> cached = roundsCache.get(leagueCode);
+        return cached != null ? new ArrayList<>(cached) : null;
+    }
+
+    public static List<LeagueMatch> getCachedRoundMatches(String leagueCode, LeagueRound round) {
+        if (round == null) return null;
+        List<LeagueMatch> cached = roundMatchesCache.get(leagueCode + ":" + round.getCacheKey());
+        return cached != null ? new ArrayList<>(cached) : null;
+    }
+
     public static List<StandingRow> fetchStandings(String leagueCode, boolean forceRefresh) throws IOException, JSONException {
         if (!forceRefresh && standingsCache.containsKey(leagueCode)) {
             return new ArrayList<>(standingsCache.get(leagueCode));

@@ -1,11 +1,13 @@
 package com.pitchboard.football;
 
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
@@ -39,7 +41,10 @@ public class MainActivity extends AppCompatActivity implements ScoreboardFragmen
 
     private DrawerLayout drawerLayout;
     private NavigationView navigationView;
+    private MaterialToolbar topAppBar;
     private BottomNavigationView bottomNav;
+    private TextView tvNavHeaderTitle;
+    private TextView tvNavHeaderSubtitle;
 
     private LeaguesFragment leaguesFragment;
     private ScoreboardFragment scoreboardFragment;
@@ -47,6 +52,7 @@ public class MainActivity extends AppCompatActivity implements ScoreboardFragmen
     private HistoryFragment historyFragment;
     private Fragment activeFragment;
     private String activeTag = TAG_LEAGUES;
+    private String lastLocaleTag = "";
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -68,6 +74,10 @@ public class MainActivity extends AppCompatActivity implements ScoreboardFragmen
         });
 
         View navHeader = navigationView.getHeaderView(0);
+        if (navHeader != null) {
+            tvNavHeaderTitle = navHeader.findViewById(R.id.tvNavHeaderTitle);
+            tvNavHeaderSubtitle = navHeader.findViewById(R.id.tvNavHeaderSubtitle);
+        }
         int baseHeaderTop = navHeader != null ? navHeader.getPaddingTop() : 0;
         ViewCompat.setOnApplyWindowInsetsListener(navigationView, (v, windowInsets) -> {
             Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -83,7 +93,8 @@ public class MainActivity extends AppCompatActivity implements ScoreboardFragmen
             return windowInsets;
         });
 
-        MaterialToolbar topAppBar = findViewById(R.id.topAppBar);
+        topAppBar = findViewById(R.id.topAppBar);
+        lastLocaleTag = currentEffectiveLocaleTag();
         topAppBar.setNavigationOnClickListener(v -> {
             syncDrawerSelections();
             drawerLayout.openDrawer(GravityCompat.START);
@@ -219,7 +230,116 @@ public class MainActivity extends AppCompatActivity implements ScoreboardFragmen
         if (AppSettings.getLanguageTag(this).equals(targetLangTag)) {
             return;
         }
-        mainHandler.postDelayed(() -> AppSettings.setLanguageTag(this, targetLangTag), 160L);
+        mainHandler.postDelayed(() -> AppSettings.setLanguageTag(this, targetLangTag), 120L);
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        String nowTag = currentEffectiveLocaleTag();
+        if (!nowTag.equals(lastLocaleTag)) {
+            lastLocaleTag = nowTag;
+            refreshLocalizedUiInPlace();
+        }
+    }
+
+    private String currentEffectiveLocaleTag() {
+        Configuration cfg = getResources().getConfiguration();
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+            return cfg.getLocales().toLanguageTags();
+        }
+        //noinspection deprecation
+        return cfg.locale != null ? cfg.locale.toLanguageTag() : "";
+    }
+
+    /**
+     * Refreshes all strings and fragment views in-place within the live Activity window
+     * so switching language never tears down the window surface or flashes black.
+     */
+    private void refreshLocalizedUiInPlace() {
+        if (isFinishing() || isDestroyed()) return;
+
+        if (topAppBar != null) {
+            topAppBar.setTitle(R.string.app_name);
+            topAppBar.setSubtitle(R.string.app_subtitle);
+            topAppBar.setNavigationContentDescription(R.string.drawer_open_desc);
+            MenuItem aboutItem = topAppBar.getMenu().findItem(R.id.action_about);
+            if (aboutItem != null) {
+                aboutItem.setTitle(R.string.menu_about);
+            }
+        }
+
+        if (bottomNav != null) {
+            Menu bm = bottomNav.getMenu();
+            updateMenuTitle(bm, R.id.nav_leagues, R.string.nav_leagues);
+            updateMenuTitle(bm, R.id.nav_scoreboard, R.string.nav_scoreboard);
+            updateMenuTitle(bm, R.id.nav_tactics, R.string.nav_tactics);
+            updateMenuTitle(bm, R.id.nav_history, R.string.nav_history);
+        }
+
+        if (tvNavHeaderTitle != null) {
+            tvNavHeaderTitle.setText(R.string.app_name);
+        }
+        if (tvNavHeaderSubtitle != null) {
+            tvNavHeaderSubtitle.setText(R.string.app_subtitle);
+        }
+        if (navigationView != null) {
+            navigationView.getMenu().clear();
+            navigationView.inflateMenu(R.menu.drawer_menu);
+            syncDrawerSelections();
+        }
+
+        // Preserve live state of each fragment and atomically swap views in a single frame
+        Bundle leaguesState = captureFragmentState(leaguesFragment);
+        Bundle scoreboardState = captureFragmentState(scoreboardFragment);
+        Bundle tacticsState = captureFragmentState(tacticsFragment);
+
+        LeaguesFragment newLeagues = new LeaguesFragment();
+        newLeagues.setArguments(leaguesState);
+        ScoreboardFragment newScoreboard = new ScoreboardFragment();
+        newScoreboard.setArguments(scoreboardState);
+        TacticsFragment newTactics = new TacticsFragment();
+        newTactics.setArguments(tacticsState);
+        HistoryFragment newHistory = new HistoryFragment();
+
+        FragmentTransaction tx = getSupportFragmentManager().beginTransaction();
+        if (leaguesFragment != null) tx.remove(leaguesFragment);
+        if (scoreboardFragment != null) tx.remove(scoreboardFragment);
+        if (tacticsFragment != null) tx.remove(tacticsFragment);
+        if (historyFragment != null) tx.remove(historyFragment);
+
+        tx.add(R.id.fragmentContainer, newHistory, TAG_HISTORY);
+        tx.add(R.id.fragmentContainer, newTactics, TAG_TACTICS);
+        tx.add(R.id.fragmentContainer, newScoreboard, TAG_SCOREBOARD);
+        tx.add(R.id.fragmentContainer, newLeagues, TAG_LEAGUES);
+
+        leaguesFragment = newLeagues;
+        scoreboardFragment = newScoreboard;
+        tacticsFragment = newTactics;
+        historyFragment = newHistory;
+        activeFragment = fragmentForTag(activeTag);
+
+        Fragment[] all = {leaguesFragment, scoreboardFragment, tacticsFragment, historyFragment};
+        for (Fragment f : all) {
+            if (f == activeFragment) tx.show(f);
+            else tx.hide(f);
+        }
+        tx.commitNowAllowingStateLoss();
+    }
+
+    private void updateMenuTitle(Menu menu, int itemId, int titleRes) {
+        MenuItem item = menu.findItem(itemId);
+        if (item != null) {
+            item.setTitle(titleRes);
+        }
+    }
+
+    private Bundle captureFragmentState(Fragment f) {
+        Bundle b = new Bundle();
+        if (f != null && f.isAdded()) {
+            f.onSaveInstanceState(b);
+        }
+        return b;
     }
 
     private void syncDrawerSelections() {

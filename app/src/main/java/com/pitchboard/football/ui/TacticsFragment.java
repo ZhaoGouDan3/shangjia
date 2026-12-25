@@ -51,10 +51,11 @@ public class TacticsFragment extends Fragment {
         tvTip = view.findViewById(R.id.tvTacticsTip);
         btnToggleDraw = view.findViewById(R.id.btnToggleDraw);
 
-        if (savedInstanceState != null) {
-            currentFormat = savedInstanceState.getInt(STATE_FORMAT, 7);
-            currentFormation = savedInstanceState.getString(STATE_FORMATION, "2-3-1");
-            restoredDrawMode = savedInstanceState.getBoolean(STATE_DRAW_MODE, false);
+        Bundle state = savedInstanceState != null ? savedInstanceState : getArguments();
+        if (state != null) {
+            currentFormat = state.getInt(STATE_FORMAT, 7);
+            currentFormation = state.getString(STATE_FORMATION, "2-3-1");
+            restoredDrawMode = state.getBoolean(STATE_DRAW_MODE, false);
         }
 
         MaterialButtonToggleGroup toggleFormat = view.findViewById(R.id.toggleFormat);

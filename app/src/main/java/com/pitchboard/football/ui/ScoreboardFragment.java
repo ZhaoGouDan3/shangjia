@@ -118,23 +118,24 @@ public class ScoreboardFragment extends Fragment {
         homeTeam = getString(R.string.default_home_team);
         awayTeam = getString(R.string.default_away_team);
         matchEvents.clear();
-        if (savedInstanceState != null) {
-            homeCustomNamed = savedInstanceState.getBoolean(STATE_HOME_CUSTOM, false);
-            awayCustomNamed = savedInstanceState.getBoolean(STATE_AWAY_CUSTOM, false);
+        Bundle state = savedInstanceState != null ? savedInstanceState : getArguments();
+        if (state != null) {
+            homeCustomNamed = state.getBoolean(STATE_HOME_CUSTOM, false);
+            awayCustomNamed = state.getBoolean(STATE_AWAY_CUSTOM, false);
             if (homeCustomNamed) {
-                homeTeam = savedInstanceState.getString(STATE_HOME_TEAM, homeTeam);
+                homeTeam = state.getString(STATE_HOME_TEAM, homeTeam);
             }
             if (awayCustomNamed) {
-                awayTeam = savedInstanceState.getString(STATE_AWAY_TEAM, awayTeam);
+                awayTeam = state.getString(STATE_AWAY_TEAM, awayTeam);
             }
-            homeScore = savedInstanceState.getInt(STATE_HOME_SCORE, 0);
-            awayScore = savedInstanceState.getInt(STATE_AWAY_SCORE, 0);
-            elapsedSeconds = savedInstanceState.getInt(STATE_ELAPSED, 0);
-            halfDurationMinutes = savedInstanceState.getInt(STATE_HALF_MIN, 45);
-            periodIndex = savedInstanceState.getInt(STATE_PERIOD, 0);
-            stoppageMinutes = savedInstanceState.getInt(STATE_STOPPAGE, 0);
-            timerRunning = savedInstanceState.getBoolean(STATE_RUNNING, false);
-            halfAlerted = savedInstanceState.getBoolean(STATE_ALERTED, false);
+            homeScore = state.getInt(STATE_HOME_SCORE, 0);
+            awayScore = state.getInt(STATE_AWAY_SCORE, 0);
+            elapsedSeconds = state.getInt(STATE_ELAPSED, 0);
+            halfDurationMinutes = state.getInt(STATE_HALF_MIN, 45);
+            periodIndex = state.getInt(STATE_PERIOD, 0);
+            stoppageMinutes = state.getInt(STATE_STOPPAGE, 0);
+            timerRunning = state.getBoolean(STATE_RUNNING, false);
+            halfAlerted = state.getBoolean(STATE_ALERTED, false);
             matchEvents.addAll(SESSION_EVENTS);
         } else {
             SESSION_EVENTS.clear();
